@@ -1,0 +1,6 @@
+{
+  "name": "Galerie — Personal Photo Museum",
+  "description": "A museum-style personal photography gallery featuring walk-through exhibition walls, framed prints, archival accession plaques, and customizable rooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
