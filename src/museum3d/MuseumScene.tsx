@@ -1246,6 +1246,7 @@ export function MuseumScene({
   const [luckyControllerId, setLuckyControllerId] = useState<string | null>(visitorSync.luckyControllerId);
   const [luckyComeNonce, setLuckyComeNonce] = useState(0);
   const [luckyPetNonce, setLuckyPetNonce] = useState(0);
+  const [showHudDrawer, setShowHudDrawer] = useState(false);
   const [exhibits, setExhibits] = useState<PlacedExhibitInfo[]>([]);
   const [musicOn, setMusicOn] = useState(ambientAudio.isPlaying());
   const [speakingId, setSpeakingId] = useState<string | null>(audioGuide.getSpeakingId());
@@ -2526,6 +2527,17 @@ export function MuseumScene({
 
       {controlsActive && !isDriving && (
         <div className="hud-controls fixed bottom-4 right-4 z-20 flex w-fit max-w-[min(540px,calc(100vw-2rem))] flex-col items-end gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)]">
+          <button
+            type="button"
+            aria-expanded={showHudDrawer}
+            aria-controls="world-controls-drawer"
+            onClick={() => setShowHudDrawer((open) => !open)}
+            className="inline-flex h-9 items-center gap-2 rounded-sm border border-[#D4A373]/45 bg-[#12100E]/35 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-[#F5F1E8] backdrop-blur-sm transition-colors hover:bg-[#D4A373]/25"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            Controls
+          </button>
+          {showHudDrawer && <div id="world-controls-drawer" className="flex w-fit max-w-full flex-col items-end gap-1.5">
           {/* Row 0: Loyal Puppy Companion Controls — Lucky */}
           <div className="flex w-fit max-w-full flex-wrap items-center justify-end gap-0.5 rounded-sm border border-[#D4A373]/38 bg-[#12100E]/18 p-1 text-[11px] text-[#F5F1E8] backdrop-blur-sm">
             <span className="inline-flex h-7 items-center gap-1.5 px-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#E6BA8A]">
@@ -2720,6 +2732,7 @@ export function MuseumScene({
               {qualityTier === 'auto' ? 'Auto' : quality.label}
             </button>
           </div>
+          </div>}
         </div>
       )}
 
