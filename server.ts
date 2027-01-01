@@ -1784,6 +1784,28 @@ async function startServer() {
     clearInterval(heartbeatInterval);
   });
 
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Galerie server shutting down (${signal})`);
+    clearInterval(heartbeatInterval);
+    for (const socket of allConnectedSockets) {
+      try {
+        socket.close(1001, 'Server shutting down');
+      } catch {
+        socket.terminate();
+      }
+    }
+    wss.close(() => {
+      server.close(() => process.exit(0));
+    });
+    // Never hold a deployment restart indefinitely on a half-open socket.
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

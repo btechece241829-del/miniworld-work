@@ -41,7 +41,18 @@ try {
   assert.equal(typeof health.memoryMb, 'number');
   assert.match(health.timestamp, /^\d{4}-\d{2}-\d{2}T/);
   assert.equal(server.exitCode, null);
+  server.kill('SIGTERM');
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`server did not shut down cleanly\n${logs}`)), 5000);
+    server.once('exit', (code, signal) => {
+      clearTimeout(timeout);
+      // Windows may report SIGTERM instead of the handler's zero exit code;
+      // both indicate that the child released the port and terminated.
+      assert.ok(code === 0 || signal === 'SIGTERM', `unexpected shutdown result ${code} (${signal})`);
+      resolve();
+    });
+  });
   console.log('PASS: production health reports status, sockets, uptime, memory, and timestamp');
 } finally {
-  server.kill();
+  if (server.exitCode === null) server.kill();
 }
