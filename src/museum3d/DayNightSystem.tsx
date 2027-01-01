@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -124,6 +124,8 @@ export function DayNightSystem({ mode, getServerNowMs, sunRef, hemisphereRef, fi
   const sunDirection = useMemo(() => new THREE.Vector3(), []);
   const moonDirection = useMemo(() => new THREE.Vector3(), []);
   const geometry = useMemo(() => new THREE.SphereGeometry(600, 32, 20), []);
+  const sunDiscRef = useRef<THREE.Mesh>(null);
+  const moonDiscRef = useRef<THREE.Mesh>(null);
 
   useFrame(() => {
     const autoHour = ((getServerNowMs() / 300000) % 24 + 24) % 24;
@@ -158,6 +160,19 @@ export function DayNightSystem({ mode, getServerNowMs, sunRef, hemisphereRef, fi
     skyMaterial.uniforms.moonGlow.value = 1 - dayAmount;
     skyMaterial.uniforms.starIntensity.value = (1 - dayAmount) * 0.85;
 
+    if (sunDiscRef.current) {
+      sunDiscRef.current.position.copy(sunDirection).multiplyScalar(250);
+      sunDiscRef.current.visible = dayAmount > 0.08;
+      const sunMat = sunDiscRef.current.material as THREE.MeshBasicMaterial;
+      sunMat.opacity = THREE.MathUtils.clamp(dayAmount * 1.4, 0, 1);
+    }
+    if (moonDiscRef.current) {
+      moonDiscRef.current.position.copy(moonDirection).multiplyScalar(235);
+      moonDiscRef.current.visible = dayAmount < 0.92;
+      const moonMat = moonDiscRef.current.material as THREE.MeshBasicMaterial;
+      moonMat.opacity = THREE.MathUtils.clamp((1 - dayAmount) * 1.5, 0, 1);
+    }
+
     // Keep the renderer's fallback background in the same palette as the dome.
     // This prevents black gaps during camera turns or while the scene streams.
     scene.background = backgroundColor;
@@ -184,6 +199,18 @@ export function DayNightSystem({ mode, getServerNowMs, sunRef, hemisphereRef, fi
 
   });
 
-  return <mesh geometry={geometry} material={skyMaterial} frustumCulled={false} renderOrder={-100} />;
+  return (
+    <group>
+      <mesh geometry={geometry} material={skyMaterial} frustumCulled={false} renderOrder={-100} />
+      <mesh ref={sunDiscRef} renderOrder={-90}>
+        <sphereGeometry args={[5.6, 20, 12]} />
+        <meshBasicMaterial color="#FFF0B5" transparent opacity={0} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh ref={moonDiscRef} renderOrder={-90}>
+        <sphereGeometry args={[4.2, 20, 12]} />
+        <meshBasicMaterial color="#DCEAFF" transparent opacity={0} depthTest={false} depthWrite={false} />
+      </mesh>
+    </group>
+  );
 }
 
