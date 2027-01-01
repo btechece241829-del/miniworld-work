@@ -1,0 +1,196 @@
+import type { MuseumState } from '../types/museum.ts';
+
+export const HERO_GALLERY_IMAGE = '/src/assets/images/museum_hero_atrium_1798353510727.webp';
+
+export const DEFAULT_MUSEUM_STATE: MuseumState = {
+  version: 1,
+  settings: {
+    museumName: 'Galerie',
+    subtitle: 'A Private Museum of Personal Photography',
+    curatorNote:
+      'Every photograph holds a quiet room in memory. This gallery gathers moments across seasons, architecture, and distant horizons—framed with stillness, catalogued with care, and meant to be walked through slowly.',
+    defaultFrame: 'oak',
+    defaultMat: 'generous',
+    showSpotlights: true,
+    lightingMode: 'evening',
+    openingHours: 'Open daily · Private Collection',
+  },
+  rooms: [
+    {
+      id: 'room-light-form',
+      code: 'Wing I',
+      title: 'Light & Form',
+      subtitle: 'Architecture, stillness, and sculpted shadow',
+      description:
+        'Studies of how daylight shapes stone, plaster, and ordinary vessels across quiet afternoons.',
+      order: 1,
+    },
+    {
+      id: 'room-horizons',
+      code: 'Wing II',
+      title: 'Quiet Horizons',
+      subtitle: 'Coastal mist and elevated twilight',
+      description:
+        'Expansive landscapes where sea, cliff, and mountain ridges dissolve softly into atmosphere.',
+      order: 2,
+    },
+    {
+      id: 'room-street-memory',
+      code: 'Wing III',
+      title: 'Street & Memory',
+      subtitle: 'Silver gelatin narratives after dusk',
+      description:
+        'Solitary footsteps, wet cobblestones, and the understated poetry of evening light.',
+      order: 3,
+    },
+  ],
+  artworks: [
+    {
+      id: 'art-courtyard-shadows',
+      accessionNumber: 'ACC. 2026.01.001',
+      title: 'Diagonal Hour at the Arch',
+      year: '2026',
+      dateTaken: 'May 2026',
+      location: 'Limestone Courtyard, South Wing',
+      photographer: 'Private Archive',
+      roomId: 'room-light-form',
+      story:
+        'Late afternoon sun split the courtyard facade into warm ochre stone and cool indigo shadow, framing a timber door that has stood quietly for decades.',
+      imageUrl: '/src/assets/images/photo_courtyard_shadows_1798353510809.webp',
+      aspectRatio: 0.75,
+      frameStyle: 'oak',
+      matStyle: 'generous',
+      featured: true,
+      isSample: true,
+      medium: 'Archival pigment print on cotton rag',
+      dimensions: '60 × 80 cm',
+      cameraMeta: {
+        camera: 'Leica M11',
+        lens: '50mm f/2 Summicron',
+        aperture: 'f/8',
+        shutter: '1/250s',
+        iso: 'ISO 100',
+      },
+      createdAt: 1747000000000,
+    },
+    {
+      id: 'art-botanical-still',
+      accessionNumber: 'ACC. 2026.01.002',
+      title: 'Olive Branch on Travertine',
+      year: '2026',
+      dateTaken: 'March 2026',
+      location: 'North Window Studio',
+      photographer: 'Private Archive',
+      roomId: 'room-light-form',
+      story:
+        'Placed on a weathered block of travertine beside an open north window, the silver leaves trace a quiet contour against raw lime plaster.',
+      imageUrl: '/src/assets/images/photo_botanical_still_1798353510122.webp',
+      aspectRatio: 0.75,
+      frameStyle: 'brass',
+      matStyle: 'generous',
+      featured: false,
+      isSample: true,
+      medium: 'Archival pigment print on baryta paper',
+      dimensions: '50 × 67 cm',
+      cameraMeta: {
+        camera: 'Hasselblad X2D',
+        lens: '90mm f/2.5V',
+        aperture: 'f/4',
+        shutter: '1/125s',
+        iso: 'ISO 64',
+      },
+      createdAt: 1746000000000,
+    },
+    {
+      id: 'art-coastal-mist',
+      accessionNumber: 'ACC. 2025.02.003',
+      title: 'First Light Beyond the Headland',
+      year: '2025',
+      dateTaken: 'November 2025',
+      location: 'North Atlantic Coastline',
+      photographer: 'Private Archive',
+      roomId: 'room-horizons',
+      story:
+        'At dawn the tide fell completely silent, leaving dark volcanic cliffs half-submerged in drifting sea fog and pale silver light.',
+      imageUrl: '/src/assets/images/photo_coastal_mist_1798353509225.webp',
+      aspectRatio: 1.333,
+      frameStyle: 'ebony',
+      matStyle: 'generous',
+      featured: true,
+      isSample: true,
+      medium: 'Archival matte print on Hahnemühle Photo Rag',
+      dimensions: '90 × 68 cm',
+      cameraMeta: {
+        camera: 'Fujifilm GFX 100S',
+        lens: '45mm f/2.8',
+        aperture: 'f/11',
+        shutter: '1.6s',
+        iso: 'ISO 100',
+      },
+      createdAt: 1745000000000,
+    },
+    {
+      id: 'art-mountain-ridge',
+      accessionNumber: 'ACC. 2025.02.004',
+      title: 'Seven Ridges at Amber Dusk',
+      year: '2025',
+      dateTaken: 'October 2025',
+      location: 'Highlands Overlook',
+      photographer: 'Private Archive',
+      roomId: 'room-horizons',
+      story:
+        'Captured moments after sunset from the upper pass, layer upon layer of pine ridges recede gently into golden valley mist beneath heavy twilight cloud.',
+      imageUrl: '/src/assets/images/photo_mountain_ridge_1798353510607.webp',
+      aspectRatio: 1.777,
+      frameStyle: 'frameless',
+      matStyle: 'none',
+      featured: false,
+      isSample: true,
+      medium: 'Framed archival exhibition print',
+      dimensions: '110 × 62 cm',
+      cameraMeta: {
+        camera: 'Sony A7R V',
+        lens: '70–200mm f/2.8 GM',
+        aperture: 'f/8',
+        shutter: '1/60s',
+        iso: 'ISO 200',
+      },
+      createdAt: 1744000000000,
+    },
+    {
+      id: 'art-street-rain',
+      accessionNumber: 'ACC. 2024.03.005',
+      title: 'After the Rain, Old Clock Tower',
+      year: '2024',
+      dateTaken: 'December 2024',
+      location: 'Old Quarter Cobblestones',
+      photographer: 'Private Archive',
+      roomId: 'room-street-memory',
+      story:
+        'A lone traveler turns up the narrow bend toward the belfry as iron streetlamps spill long silver reflections across wet granite stones.',
+      imageUrl: '/src/assets/images/photo_street_rain_1798353510647.webp',
+      aspectRatio: 1.333,
+      frameStyle: 'ebony',
+      matStyle: 'generous',
+      featured: false,
+      isSample: true,
+      medium: 'Silver gelatin fiber print',
+      dimensions: '75 × 56 cm',
+      cameraMeta: {
+        camera: 'Leica M6',
+        lens: '35mm f/1.4 Summilux',
+        aperture: 'f/2',
+        shutter: '1/60s',
+        iso: 'ISO 800',
+      },
+      createdAt: 1743000000000,
+    },
+  ],
+};
+
+export function createAccessionNumber(year: string, roomOrder: number, sequence: number): string {
+  const safeYear = /^\d{4}$/.test(year) ? year : String(new Date().getFullYear());
+  const wing = String(Math.max(1, roomOrder)).padStart(2, '0');
+  const seq = String(Math.max(1, sequence)).padStart(3, '0');
+  return `ACC. ${safeYear}.${wing}.${seq}`;
+}

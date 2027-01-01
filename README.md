@@ -1,0 +1,60 @@
+# Mini World deployment
+
+## Requirements
+
+Node.js 24 and npm were used for the local checks. The application includes a React/Vite frontend and an Express server with WebSockets.
+
+## Build and start
+
+From the project folder, run:
+
+    npm ci
+    npm run lint
+    npm run build
+    npm start
+
+The server defaults to port 3000. Set the PORT environment variable to use another port. The production launcher serves the built frontend from dist.
+
+Copy .env.example to .env if you need the optional application settings. Fill in the values for your deployment. Keep .env and the storage folder out of Git.
+
+## Using Apache
+
+Run the Node application as a persistent service. Apache can sit in front of it and forward the application traffic, including WebSocket connections at /ws/visitors. The HTTP API is under /api. The Node process can also serve the built frontend from dist.
+
+The application writes uploaded photos and gallery data under storage. Keep this folder persistent across releases and ensure the application process can write to it.
+
+## Verification
+
+The TypeScript check and Vite production build passed locally. The production server returned HTTP 200 for the homepage, a built JavaScript asset, /api/health and /api/gallery. A local WebSocket connection opened successfully.
+
+A browser-based 3D walkthrough and a real Apache deployment were not tested.
+
+## Multiplayer
+
+Each open page gets its own visitor ID. Multiple tabs can join the same running server. Open the same server URL on each device. On a second device, use the server computer's network address instead of localhost.
+
+Run the local two-visitor regression test with:
+
+    npm run test:multiplayer
+
+This checks distinct visitor IDs, mutual joining, movement messages and disconnect events.
+
+### Persistent music library
+
+Open **Admin Library → Music library**, unlock Master Admin, and upload an
+MP3, WAV, OGG, M4A, FLAC or AAC file (up to 100 MB). Uploaded tracks appear in
+the DJ dock's Library for all connected visitors. Uploaded audio repeats while
+playing. Master Admin can remove individual built-in or uploaded tracks, or use
+**Remove all music** to clear both. Removal requires confirmation and persists
+across restarts. Built-in tracks are disabled in the library; uploaded files are
+deleted from server storage. Upload new songs at any time.
+
+The DJ booth has volume and playback-position sliders. Use **Listen locally**
+if the browser has not yet enabled sound. Seeking in shared audio mode changes
+the position for connected listeners.
+
+Files and the library manifest are stored in `storage/music` by default.
+For deployments, set `MUSEUM_STORAGE_DIR` to a persistent server directory
+(or `MUSIC_STORAGE_DIR` for a separate music directory). Keep that directory
+across deployments and back it up. Browser refreshes and server restarts do not
+remove the songs. Git does not contain uploaded files.
