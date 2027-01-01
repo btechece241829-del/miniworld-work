@@ -1037,11 +1037,18 @@ export function VisitorCharacter({
     const prevX = pos.x;
     const prevZ = pos.z;
 
-    pos.x += vel.x * dt;
-    pos.z += vel.z * dt;
-
-    // 3. Collision detection against walls, furniture, dais, AND mounted artwork frames
-    resolveCharacterCollisions(pos, CHARACTER_RADIUS, fColliders);
+    // 3. Collision detection against walls, furniture, dais, AND mounted artwork frames.
+    // Sub-step fast movement so a run cannot tunnel through a thin wall or gate
+    // between rendered frames on lower-refresh displays.
+    const moveX = vel.x * dt;
+    const moveZ = vel.z * dt;
+    const moveDistance = Math.hypot(moveX, moveZ);
+    const moveSteps = Math.min(4, Math.max(1, Math.ceil(moveDistance / 0.16)));
+    for (let step = 0; step < moveSteps; step += 1) {
+      pos.x += moveX / moveSteps;
+      pos.z += moveZ / moveSteps;
+      resolveCharacterCollisions(pos, CHARACTER_RADIUS, fColliders);
+    }
 
     // Cancel velocity component pushing into a wall so the character doesn't jitter or slide feet
     actualDx = pos.x - prevX;
