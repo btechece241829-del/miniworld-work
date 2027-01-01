@@ -706,10 +706,10 @@ export function MuseumScene({
   // Session-locked GPU allocation budgets — computed ONCE on mount so switching graphics tiers never reallocates PMREM, shadow maps, RectAreaLights, or EffectComposer
   const sessionBudgets = useMemo(() => {
     const base = resolveGraphicsQuality(hwCaps.recommendedTier, hwCaps);
-    const capableGpu =
-      hwCaps.recommendedTier === 'ultra' ||
-      hwCaps.recommendedTier === 'high' ||
-      hwCaps.recommendedTier === 'balanced';
+    // Keep post-processing and auxiliary softbox allocations off balanced
+    // hardware. Balanced is the common integrated-GPU path; those effects are
+    // only worth allocating when the detector has identified a high/ultra GPU.
+    const capableGpu = hwCaps.recommendedTier === 'ultra' || hwCaps.recommendedTier === 'high';
     return {
       shadowsEnabled: base.shadowsEnabled,
       shadowMapSize: base.shadowMapSize,

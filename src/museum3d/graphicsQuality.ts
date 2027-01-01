@@ -284,6 +284,14 @@ export function detectHardwareCapabilities(): DetectedHardware {
       recommendedTier = 'legacy';
     } else if (isWeakMobile) {
       recommendedTier = 'legacy';
+    } else if (
+      // Integrated GPUs frequently report generous WebGL limits even when the
+      // CPU/RAM budget is entry-level. Prefer the lightweight path in that
+      // case so Auto does not start a low-end machine with dynamic shadows.
+      (isIntegratedGpu || (!isDiscreteGpu && !isMobileOrTablet)) &&
+      (cores <= 4 || deviceMem <= 4 || maxTextureSize < 4096)
+    ) {
+      recommendedTier = 'legacy';
     } else if (isDiscreteGpu && !isMobileOrTablet && cores >= 8 && deviceMem >= 8 && !lowHardwareLimits) {
       recommendedTier = 'ultra';
     } else if (isDiscreteGpu && !isMobileOrTablet && !lowHardwareLimits) {
@@ -357,13 +365,13 @@ export function resolveGraphicsQuality(
     return {
       tier: 'compatibility',
       isSoftwareGl: hw.isSoftwareGl,
-      dpr: [0.75, 1.0],
+      dpr: [0.6, 0.85],
       msaaSamples: 0,
       shadowsEnabled: false,
-      shadowMapSize: 512,
+      shadowMapSize: 256,
       shadowRadius: 1.0,
       shadowUpdateEveryNFrames: 0,
-      envResolution: 64,
+      envResolution: 32,
       waterEnvSize: 0,
       animateWaterDroplets: false,
       useSimpleWater: true,
@@ -376,30 +384,30 @@ export function resolveGraphicsQuality(
       floorTexSize: 256,
       detailTexSize: 128,
       anisotropy: Math.min(hw.maxAnisotropy, 2),
-      maxPhotoSize: 768,
-      particleScale: 0.25,
-      farClip: 180,
-      treeLodSplitDist: 20,
-      npcAnimRange: 16,
-      festivalAnimRange: 24,
+      maxPhotoSize: 512,
+      particleScale: 0.2,
+      farClip: 150,
+      treeLodSplitDist: 14,
+      npcAnimRange: 10,
+      festivalAnimRange: 16,
       targetFrameMs: 33.3,
       label: 'Compat',
     };
   }
 
-  // Dedicated Legacy Performance profile (NVIDIA GT 730 Fermi/Kepler & older GPUs)
-  // Keeps every museum feature, artwork, avatar, pond, fish, tree, bird, car & DJ venue visible.
+  // Dedicated Legacy Performance profile (older discrete/integrated GPUs).
+  // Keep the full world visible while removing the most expensive GPU passes.
   if (tier === 'legacy') {
     return {
       tier: 'legacy',
       isSoftwareGl: false,
-      dpr: [0.75, 0.95],
+      dpr: [0.65, 0.85],
       msaaSamples: 0,
-      shadowsEnabled: true,
-      shadowMapSize: 512,
+      shadowsEnabled: false,
+      shadowMapSize: 256,
       shadowRadius: 1.0,
       shadowUpdateEveryNFrames: 4,
-      envResolution: 64,
+      envResolution: 32,
       waterEnvSize: 0,
       animateWaterDroplets: false,
       useSimpleWater: true,
@@ -412,12 +420,12 @@ export function resolveGraphicsQuality(
       floorTexSize: 256,
       detailTexSize: 128,
       anisotropy: Math.min(hw.maxAnisotropy, 2),
-      maxPhotoSize: 768,
-      particleScale: 0.3,
-      farClip: 185,
-      treeLodSplitDist: 24,
-      npcAnimRange: 18,
-      festivalAnimRange: 26,
+      maxPhotoSize: 640,
+      particleScale: 0.2,
+      farClip: 160,
+      treeLodSplitDist: 18,
+      npcAnimRange: 14,
+      festivalAnimRange: 20,
       targetFrameMs: 33.3,
       label: 'Legacy Perf',
     };
@@ -427,10 +435,10 @@ export function resolveGraphicsQuality(
     return {
       tier: 'performance',
       isSoftwareGl: false,
-      dpr: [0.85, 1.0],
+      dpr: [0.75, 0.95],
       msaaSamples: 0,
-      shadowsEnabled: true,
-      shadowMapSize: 1024,
+      shadowsEnabled: false,
+      shadowMapSize: 512,
       shadowRadius: 1.6,
       shadowUpdateEveryNFrames: 3,
       envResolution: 128,
@@ -448,10 +456,10 @@ export function resolveGraphicsQuality(
       anisotropy: Math.min(hw.maxAnisotropy, 4),
       maxPhotoSize: 1024,
       particleScale: 0.45,
-      farClip: 230,
-      treeLodSplitDist: 30,
-      npcAnimRange: 28,
-      festivalAnimRange: 42,
+      farClip: 200,
+      treeLodSplitDist: 24,
+      npcAnimRange: 22,
+      festivalAnimRange: 32,
       targetFrameMs: 33.3,
       label: 'Perf',
     };
