@@ -2124,7 +2124,7 @@ export function MuseumScene({
       )}
 
       {controlsActive && !isDriving && (
-        <div className="fixed left-4 top-[112px] z-30 max-w-[80vw] text-[#F5F1E8]">
+        <div className="hud-controls fixed left-4 top-[112px] z-30 max-w-[80vw] text-[#F5F1E8]">
           <button
             type="button"
             aria-expanded={showVisitors}
@@ -2215,7 +2215,7 @@ export function MuseumScene({
 
       {/* Transparent Top-Right Action Controls */}
       {controlsActive && (
-        <div className="fixed right-4 top-4 z-20 flex items-center gap-1.5">
+        <div className="hud-controls fixed right-4 top-4 z-20 flex items-center gap-1.5">
           {ticket && (
             <button
               type="button"
@@ -2260,7 +2260,7 @@ export function MuseumScene({
       {controlsActive &&
         !isDriving &&
         (activeSocial || outgoingSocial || nearbyVisitor || nearbyCampus || seatedOn || nearbySeat || nearbyArtwork) && (
-          <div className="fixed bottom-[150px] left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/86 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[150px] xl:bottom-[154px]">
+          <div className="hud-controls fixed bottom-[150px] left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/86 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[150px] xl:bottom-[154px]">
             {activeSocial ? (
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -2615,7 +2615,7 @@ export function MuseumScene({
       )}
 
       {controlsActive && !isDriving && (
-        <div className="fixed bottom-4 right-4 z-20 hidden max-w-[min(720px,calc(100vw-2rem))] flex-col items-stretch gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)] md:flex">
+        <div className="hud-controls fixed bottom-4 right-4 z-20 hidden max-w-[min(720px,calc(100vw-2rem))] flex-col items-stretch gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)] md:flex">
           {/* Row 0: Loyal Puppy Companion Controls — Lucky */}
           <div className="flex flex-wrap items-center justify-end gap-0.5 border border-[#D4A373]/38 bg-[#12100E]/78 p-1 text-[11px] text-[#F5F1E8]">
             <span className="inline-flex h-7 items-center gap-1.5 px-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#E6BA8A]">
@@ -2881,7 +2881,7 @@ export function MuseumScene({
       {/* Responsive Mobile Touch Controls & Lucky Quick Actions (auto-shown strictly below md) */}
       {controlsActive && !isDriving && (
         <>
-          <div className="fixed right-3 top-20 z-20 flex flex-col gap-1 border border-[#D4A373]/38 bg-[#12100E]/68 p-1 text-[10px] font-medium text-[#F5F1E8] md:hidden">
+          <div className="hud-controls fixed right-3 top-20 z-20 flex flex-col gap-1 border border-[#D4A373]/38 bg-[#12100E]/68 p-1 text-[10px] font-medium text-[#F5F1E8] md:hidden">
             <button
               type="button"
               onClick={() => {

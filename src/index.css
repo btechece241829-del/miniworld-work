@@ -144,6 +144,17 @@ html {
   text-wrap: balance;
 }
 
+/* Exploration HUD controls stay transparent so the campus remains visible. */
+.hud-controls button {
+  background-color: transparent !important;
+  color: #f5f1e8 !important;
+}
+
+.hud-controls button:hover:not(:disabled) {
+  background-color: rgba(245, 241, 232, 0.14) !important;
+  color: #f5f1e8 !important;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
