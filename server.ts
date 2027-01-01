@@ -1723,6 +1723,14 @@ async function startServer() {
         }
         return;
       }
+
+      if (type === 'dj:fx') {
+        const fx = msg.fx === 'airhorn' || msg.fx === 'laser' || msg.fx === 'drop' || msg.fx === 'wash'
+          ? msg.fx
+          : null;
+        if (fx) broadcastJson({ type: 'dj:fx', fx, triggeredBy: visitorId });
+        return;
+      }
     });
 
     ws.on('close', () => {

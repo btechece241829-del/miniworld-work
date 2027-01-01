@@ -1030,6 +1030,17 @@ export function MuseumScene({
   useEffect(() => {
     const unlock = () => {
       if (spatialAudio.isEnabled()) spatialAudio.ensureInitialized();
+      // Browser autoplay policies require a user gesture before remote DJ audio
+      // can start. Re-sync the current server track at the shared clock as soon
+      // as that first gesture arrives, so every visitor can hear the same set.
+      djAudio.initialize();
+      const shared = visitorSync.djState;
+      if (audioModeRef.current === 'shared' && shared.isPlaying && shared.currentTrackId) {
+        const elapsed = shared.playbackStartedAt
+          ? Math.max(0, (Date.now() + visitorSync.serverClockOffsetMs - shared.playbackStartedAt) / 1000)
+          : 0;
+        startLocalDJTrack(shared.currentTrackId, (shared.playbackOffset ?? 0) + elapsed);
+      }
     };
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
@@ -1037,7 +1048,7 @@ export function MuseumScene({
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
     };
-  }, []);
+  }, [startLocalDJTrack]);
 
   // Notify parent when any campus modal opens so keyboard shortcuts don't hijack Escape
   const anyCampusModalOpen = showTicketModal || showPassModal || showScannerModal || showWheelTicket;
@@ -1175,6 +1186,8 @@ export function MuseumScene({
           }
           djClockRef.current = clock;
         }
+      } else if (ev.type === 'dj:fx') {
+        djAudio.triggerSoundEffect(ev.fx);
       } else if (ev.type === 'dj:denied') {
         showToast(ev.reason);
       }
@@ -3032,6 +3045,10 @@ export function MuseumScene({
             if (!track) return;
             visitorSync.sendDJRequest(track.id, track.title, track.artist);
             showToast(`Requested "${track.title}"`);
+          }}
+          onTriggerFx={(fx) => {
+            if (audioMode === 'shared') visitorSync.sendDJFx(fx);
+            else djAudio.triggerSoundEffect(fx);
           }}
         />
       )}

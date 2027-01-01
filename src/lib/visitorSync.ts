@@ -59,6 +59,7 @@ export type VisitorSyncEvent =
   | { type: 'social:notice'; message: string }
   | { type: 'social:prefs'; prefs: SocialPreferences }
   | { type: 'dj:state'; dj: { playbackStartedAt?: number | null; playbackOffset?: number; currentTrackId: string; isPlaying: boolean; controllerId: string | null; controllerName: string | null; queue: import('../types/festival').DJQueueItem[] } }
+  | { type: 'dj:fx'; fx: 'airhorn' | 'laser' | 'drop' | 'wash'; triggeredBy?: string }
   | { type: 'dj:denied'; reason: string };
 
 type Listener = (ev: VisitorSyncEvent) => void;
@@ -619,6 +620,17 @@ class VisitorSyncClient {
         return;
       }
 
+      if (type === 'dj:fx') {
+        if (msg.fx === 'airhorn' || msg.fx === 'laser' || msg.fx === 'drop' || msg.fx === 'wash') {
+          this.emit({
+            type: 'dj:fx',
+            fx: msg.fx,
+            triggeredBy: typeof msg.triggeredBy === 'string' ? msg.triggeredBy : undefined,
+          });
+        }
+        return;
+      }
+
       if (type === 'dj:denied') {
         this.emit({ type: 'dj:denied', reason: typeof msg.reason === 'string' ? msg.reason : 'DJ control denied.' });
         return;
@@ -805,6 +817,10 @@ class VisitorSyncClient {
 
   public sendDJRequest(trackId: string, title: string, artist: string) {
     this.sendJson({ type: 'dj:request', trackId, title, artist });
+  }
+
+  public sendDJFx(fx: 'airhorn' | 'laser' | 'drop' | 'wash') {
+    this.sendJson({ type: 'dj:fx', fx });
   }
 }
 

@@ -12,7 +12,7 @@ export interface FestivalModalProps {
   onClose: () => void; onPlayTrack: (id: string, bpm: number) => void; onTogglePlay: () => void;
   onClaimControl: () => void; onReleaseControl: () => void; onSetVolume: (vol: number) => void;
   onSetBass: (bass: number) => void; onToggleAudioMode: () => void; onRequestTrack: (id: string) => void;
-  onSeek: (seconds: number) => void;
+  onSeek: (seconds: number) => void; onTriggerFx: (fx: 'airhorn' | 'laser' | 'drop' | 'wash') => void;
 }
 export function FestivalModal(props: FestivalModalProps) {
   const { currentTrackId, isPlaying, controllerName, controllerId, selfId, audioMode, queue, onClose } = props;
@@ -93,7 +93,7 @@ export function FestivalModal(props: FestivalModalProps) {
           <p className="dj-hint">DJ audio is audible only inside the festival plaza.</p>
           <details className="dj-section"><summary>Sound effects</summary>
             <div className="dj-fx">{(['airhorn', 'laser', 'drop', 'wash'] as const).map(fx =>
-              <button key={fx} onClick={() => djAudio.triggerSoundEffect(fx)}>{fx}</button>)}</div>
+              <button key={fx} onClick={() => props.onTriggerFx(fx)}>{fx}</button>)}</div>
           </details>
         </>}
         {tab === 'lights' && <>
