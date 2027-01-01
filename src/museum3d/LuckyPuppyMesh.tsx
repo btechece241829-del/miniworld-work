@@ -427,9 +427,9 @@ export function createNameBadgeTexture(
   const bgColor = options?.bgColor ?? 'rgba(18, 16, 14, 0.84)';
   const dotColor = options?.dotColor;
 
-  const fontSize = 34;
-  const height = 64;
-  const padX = 22;
+  const fontSize = 30;
+  const height = 58;
+  const padX = 19;
   const dotRadius = dotColor ? 7 : 0;
   const dotGap = dotColor ? 12 : 0;
 
@@ -448,11 +448,14 @@ export function createNameBadgeTexture(
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, width, height);
+    const radius = 13;
+    ctx.beginPath();
+    ctx.roundRect(1, 1, width - 2, height - 2, radius);
     ctx.fillStyle = bgColor;
-    ctx.fillRect(1, 1, width - 2, height - 2);
+    ctx.fill();
     ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(1.5, 1.5, width - 3, height - 3);
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
     let cursorX = padX;
     if (dotColor) {

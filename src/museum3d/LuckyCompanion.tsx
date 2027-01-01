@@ -954,7 +954,7 @@ export function LuckyCompanion({
     <LuckyPuppyMesh
       rig={rig}
       showLabel
-      labelText="LUCKY"
+      labelText="Lucky"
       onClick={(e) => {
         e.stopPropagation();
         triggerPet(true);
