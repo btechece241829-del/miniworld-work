@@ -15,9 +15,11 @@ From the project folder, run:
 
 Run `npm run dev` during development; it serves the frontend through Vite middleware with hot reload, so edits appear in the same browser tab without a rebuild or port change. The production launcher serves the built frontend from dist.
 
+`npm start` listens on `127.0.0.1:3191` by default. Development uses port `3188`.
+
 When Apache is enabled with `apache/miniworld.conf.example`, open `http://localhost`. Apache proxies that no-port URL to the same listener and forwards `/ws/` for multiplayer. The backend listener is internal; visitors do not need to change the browser URL.
 
-Copy .env.example to .env if you need the optional application settings. Fill in the values for your deployment. Keep .env and the storage folder out of Git.
+Copy `.env.example` to `.env` and configure the values for your deployment. Set a unique `MASTER_ADMIN_PIN` before exposing the app publicly. Keep `.env` and the storage folder out of Git.
 
 The server binds to `127.0.0.1` by default, so it is only reachable from the local machine. Set `HOST` explicitly (for example, `0.0.0.0`) only when you intend to expose it to other devices or place it behind a network-facing proxy.
 
@@ -31,6 +33,10 @@ For Apache, copy `apache/miniworld.conf.example` into the Apache sites configura
 enable `mod_proxy`, `mod_proxy_http`, and `mod_proxy_wstunnel`, then point the
 virtual host at the Node process on port 3191. The `/ws/` rule must remain before
 the normal `/` proxy rule so multiplayer connections work.
+
+The sample virtual host uses plain HTTP for local/LAN setup. Public publication
+requires a real domain, an Apache TLS certificate, and updating `ServerName` and
+`ServerAlias`. Keep the Node listener bound to loopback behind Apache.
 
 Create a recoverable storage backup at any time with `npm run backup`. Set
 `MINIWORLD_BACKUP_DIR` to choose a separate backup location. Backups contain the
