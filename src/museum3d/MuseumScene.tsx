@@ -1797,7 +1797,11 @@ export function MuseumScene({
           <AdaptiveEvents />
 
           {/* High-contrast Evening Vault PMREM environment reflections (resolution locked per session to prevent re-bake stalls) */}
-          <Environment resolution={sessionBudgets.envResolution} frames={1} environmentIntensity={0.62}>
+          <Environment
+            resolution={sessionBudgets.envResolution}
+            frames={1}
+            environmentIntensity={dayNightMode === 'night' ? 0.12 : dayNightMode === 'day' ? 0.78 : 0.46}
+          >
             <Lightformer
               form="rect"
               intensity={1.35}
