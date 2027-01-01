@@ -33,13 +33,28 @@ function waitFor(ws, type) {
   });
 }
 
-const [a, b] = await Promise.all([connect('wheel-test-a'), connect('wheel-test-b')]);
-let cabin = null;
-for (let i = 0; i < 160 && cabin == null; i++) {
+async function nextPlatformCabin() {
+  let cabin = null;
+  for (let i = 0; i < 160 && cabin == null; i++) {
   cabin = boardingCabin(Date.now());
   if (cabin == null) await sleep(50);
+  }
+  assert.notEqual(cabin, null, 'A platform cabin should become available');
+  return cabin;
 }
-assert.notEqual(cabin, null, 'A platform cabin should become available');
+
+const solo = await connect('wheel-test-solo');
+const soloCabin = await nextPlatformCabin();
+solo.send(JSON.stringify({ type: 'wheel:enter', cabin: soloCabin }));
+const soloEntered = await waitFor(solo, 'wheel:entered');
+assert.equal(soloEntered.cabin, soloCabin, 'A single visitor should board the requested cabin');
+assert.ok([0, 1].includes(soloEntered.seat));
+solo.send(JSON.stringify({ type: 'wheel:exit' }));
+await waitFor(solo, 'wheel:exited');
+solo.close();
+
+const [a, b] = await Promise.all([connect('wheel-test-a'), connect('wheel-test-b')]);
+const cabin = await nextPlatformCabin();
 a.send(JSON.stringify({ type: 'wheel:enter', cabin }));
 b.send(JSON.stringify({ type: 'wheel:enter', cabin }));
 const [enteredA, enteredB] = await Promise.all([waitFor(a, 'wheel:entered'), waitFor(b, 'wheel:entered')]);

@@ -42,18 +42,25 @@ export function cabinSeatPosition(ride: WheelRideSeat, angle: number) {
   };
 }
 
-// Boarding is allowed only while a cabin is alongside the loading platform.
+// A visitor may reserve a cabin from the queue at any time. The ride remains
+// synchronized to the rotating wheel, while the platform check is reserved
+// for the safe exit animation. This avoids an unreliable two-second boarding
+// window while still keeping the attraction physically believable.
 export function isCabinAtPlatform(index: number, timeMs: number): boolean {
   const theta = wheelAngle(timeMs) + index * Math.PI * 2 / FERRIS_WHEEL.cabins;
   return Math.cos(theta) >= Math.cos(0.17);
 }
 
 export function boardingCabin(timeMs: number): number | null {
+  let nearest: { index: number; distance: number } | null = null;
   for (let i = 0; i < FERRIS_WHEEL.cabins; i++) {
     if ((WHEEL_NPC_CABINS as readonly number[]).includes(i)) continue;
+    const theta = wheelAngle(timeMs) + i * Math.PI * 2 / FERRIS_WHEEL.cabins;
+    const wrapped = Math.abs(Math.atan2(Math.sin(theta), Math.cos(theta)));
     if (isCabinAtPlatform(i, timeMs)) return i;
+    if (!nearest || wrapped < nearest.distance) nearest = { index: i, distance: wrapped };
   }
-  return null;
+  return nearest?.index ?? null;
 }
 
 export function isWheelClearArea(x: number, z: number, margin = 0): boolean {

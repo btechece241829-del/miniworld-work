@@ -1521,7 +1521,8 @@ async function startServer() {
         const npcCabins = WHEEL_NPC_CABINS as readonly number[];
         const isCabinAvailable = (cabin: number) => {
           if (cabin < 0 || cabin >= FERRIS_WHEEL.cabins || npcCabins.includes(cabin)) return false;
-          if (!isCabinAtPlatform(cabin, Date.now())) return false;
+          // Reserve from the queue at any point in the rotation. The cabin
+          // keeps moving in sync, and exit still waits for the platform.
           return (occupiedWheelSeats.has(wheelSeatKey(cabin, 0)) ? 1 : 0) +
             (occupiedWheelSeats.has(wheelSeatKey(cabin, 1)) ? 1 : 0) < WHEEL_SEAT_COUNT;
         };
