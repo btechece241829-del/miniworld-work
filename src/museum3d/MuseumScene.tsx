@@ -91,6 +91,7 @@ import {
   VisitorCharacter,
 } from './VisitorCharacter';
 import { RemoteVisitors, SharedLuckyActor } from './RemoteVisitors';
+import { MiniMap } from './MiniMap';
 import { ambientAudio, audioGuide } from '../lib/audioGuide';
 import { FootstepSurface, spatialAudio } from '../lib/spatialAudio';
 import { visitorSync } from '../lib/visitorSync';
@@ -2735,6 +2736,8 @@ export function MuseumScene({
           </div>}
         </div>
       )}
+
+      {controlsActive && <MiniMap playerPosRef={playerPosRef} />}
 
       {/* Responsive Mobile Touch Controls & Lucky Quick Actions (auto-shown strictly below md) */}
       {controlsActive && !isDriving && (
