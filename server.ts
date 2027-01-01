@@ -34,6 +34,13 @@ import {
   type SocialPreferences,
   type SocialSessionState,
 } from './src/types/social.ts';
+import {
+  FERRIS_WHEEL,
+  WHEEL_NPC_CABINS,
+  WHEEL_SEAT_COUNT,
+  isCabinAtPlatform,
+  type WheelSeatIndex,
+} from './src/museum3d/ferrisWheelLayout.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,12 +85,31 @@ interface ConnectedVisitor {
   waveNonce: number;
   vehicleRole: VehicleSeatRole;
   seatedSeatId?: string | null;
+  wheelRide?: { cabin: number; seat: WheelSeatIndex } | null;
   socialPrefs: SocialPreferences;
   lucky?: LuckyState;
   updatedAt: number;
 }
 
 const occupiedSeats = new Map<string, string>(); // seatId -> visitorId
+const occupiedWheelSeats = new Map<string, string>(); // cabin:seat -> visitorId
+
+function wheelSeatKey(cabin: number, seat: WheelSeatIndex): string {
+  return `${cabin}:${seat}`;
+}
+
+function releaseWheelReservation(visitorId: string): boolean {
+  let released = false;
+  for (const [key, occupantId] of occupiedWheelSeats.entries()) {
+    if (occupantId === visitorId) {
+      occupiedWheelSeats.delete(key);
+      released = true;
+    }
+  }
+  const visitor = visitors.get(visitorId);
+  if (visitor) visitor.wheelRide = null;
+  return released;
+}
 
 function releaseSeatReservation(visitorId: string): boolean {
   let released = false;
@@ -442,6 +468,7 @@ function removeVisitor(visitorId: string) {
   }
   clearPendingRequestsForVisitor(visitorId, 'Visitor disconnected.');
   releaseSeatReservation(visitorId);
+  releaseWheelReservation(visitorId);
   const existed = visitors.delete(visitorId);
   socketsByVisitor.delete(visitorId);
   const vehChanged = releaseVehicleSeat(visitorId);
@@ -1486,6 +1513,50 @@ async function startServer() {
         vehicleState.passengerId = null;
         vehicleState.passengerName = null;
         broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
+        return;
+      }
+
+      if (type === 'wheel:enter') {
+        const requestedCabin = typeof msg.cabin === 'number' ? Math.floor(msg.cabin) : -1;
+        const npcCabins = WHEEL_NPC_CABINS as readonly number[];
+        const isCabinAvailable = (cabin: number) => {
+          if (cabin < 0 || cabin >= FERRIS_WHEEL.cabins || npcCabins.includes(cabin)) return false;
+          if (!isCabinAtPlatform(cabin, Date.now())) return false;
+          return (occupiedWheelSeats.has(wheelSeatKey(cabin, 0)) ? 1 : 0) +
+            (occupiedWheelSeats.has(wheelSeatKey(cabin, 1)) ? 1 : 0) < WHEEL_SEAT_COUNT;
+        };
+
+        // Prefer the cabin the visitor is standing beside, then fall back to
+        // another platform cabin so a full couple seat never strands the queue.
+        const candidates = [requestedCabin, ...Array.from({ length: FERRIS_WHEEL.cabins }, (_, i) => i)]
+          .filter((cabin, index, list) => cabin >= 0 && list.indexOf(cabin) === index);
+        const cabin = candidates.find(isCabinAvailable);
+        if (cabin === undefined) {
+          ws.send(JSON.stringify({ type: 'wheel:denied', reason: 'Both seats are occupied. Wait for the next cabin.' }));
+          return;
+        }
+        const seat = ([0, 1] as WheelSeatIndex[]).find((slot) => !occupiedWheelSeats.has(wheelSeatKey(cabin, slot)));
+        if (seat === undefined) {
+          ws.send(JSON.stringify({ type: 'wheel:denied', reason: 'Both seats are occupied. Wait for the next cabin.' }));
+          return;
+        }
+        releaseSeatReservation(visitorId);
+        releaseWheelReservation(visitorId);
+        occupiedWheelSeats.set(wheelSeatKey(cabin, seat), visitorId);
+        self.wheelRide = { cabin, seat };
+        self.animState = 'sit';
+        self.updatedAt = now;
+        ws.send(JSON.stringify({ type: 'wheel:entered', cabin, seat }));
+        return;
+      }
+
+      if (type === 'wheel:exit') {
+        const released = releaseWheelReservation(visitorId);
+        if (released) {
+          self.animState = 'idle';
+          self.updatedAt = now;
+          ws.send(JSON.stringify({ type: 'wheel:exited' }));
+        }
         return;
       }
 

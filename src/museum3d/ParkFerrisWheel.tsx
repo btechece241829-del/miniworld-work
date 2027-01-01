@@ -47,8 +47,13 @@ function WheelCabins() {
     for (const x of [-0.51, 0.51]) for (const z of [-0.49, 0.49]) frame.push(rod([x, -1.52, z], [x, -0.34, z], 0.027));
     for (const z of [-0.5, 0.5]) frame.push(rod([-0.51, -0.91, z], [0.51, -0.91, z], 0.035));
     for (const x of [-0.51, 0.51]) frame.push(rod([x, -0.91, -0.49], [x, -0.91, 0.49], 0.035));
-    const result = [mergeGeometries(panels)!, mergeGeometries(frame)!, box([0.78, 0.09, 0.7], -1.15)];
-    [...panels, ...frame].forEach(g => g.dispose());
+    const coupleSeats = [
+      box([0.38, 0.09, 0.7], -1.15).translate(-0.24, 0, 0),
+      box([0.38, 0.09, 0.7], -1.15).translate(0.24, 0, 0),
+      box([0.055, 0.11, 0.72], -1.09),
+    ];
+    const result = [mergeGeometries(panels)!, mergeGeometries(frame)!, mergeGeometries(coupleSeats)!];
+    [...panels, ...frame, ...coupleSeats].forEach(g => g.dispose());
     return result;
   }, []);
   useEffect(() => () => geometries.forEach(g => g.dispose()), [geometries]);
@@ -63,17 +68,21 @@ function WheelCabins() {
       meshes.current[4]?.setMatrixAt(i, matrix);
       meshes.current[5]?.setMatrixAt(i, matrix);
     }
-    meshes.current.forEach(mesh => { if (mesh) mesh.instanceMatrix.needsUpdate = true; });
+    meshes.current.forEach((mesh, i) => {
+      if (!mesh) return;
+      mesh.count = i < colors.length ? counts[i] : W.cabins;
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   });
   return <group>
-    {colors.map((color, i) => <instancedMesh key={color} ref={el => { meshes.current[i] = el; }}
+    {colors.map((color, i) => <instancedMesh key={color} ref={el => { meshes.current[i] = el; }} count={0}
       args={[geometries[0], undefined, W.cabins / colors.length]} frustumCulled={false}>
       <meshStandardMaterial color={color} metalness={0.35} roughness={0.4} />
     </instancedMesh>)}
-    <instancedMesh ref={el => { meshes.current[4] = el; }} args={[geometries[1], undefined, W.cabins]} frustumCulled={false}>
+    <instancedMesh ref={el => { meshes.current[4] = el; }} count={0} args={[geometries[1], undefined, W.cabins]} frustumCulled={false}>
       <meshStandardMaterial color={gold} metalness={0.55} roughness={0.38} />
     </instancedMesh>
-    <instancedMesh ref={el => { meshes.current[5] = el; }} args={[geometries[2], undefined, W.cabins]} frustumCulled={false}>
+    <instancedMesh ref={el => { meshes.current[5] = el; }} count={0} args={[geometries[2], undefined, W.cabins]} frustumCulled={false}>
       <meshStandardMaterial color="#38283f" roughness={0.85} />
     </instancedMesh>
   </group>;

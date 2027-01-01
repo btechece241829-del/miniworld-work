@@ -36,9 +36,10 @@ function StaticInstances({ geometry, matrices, color, metalness = 0.65 }: {
   useEffect(() => {
     if (!ref.current) return;
     matrices.forEach((m, i) => ref.current!.setMatrixAt(i, m));
+    ref.current.count = matrices.length;
     ref.current.instanceMatrix.needsUpdate = true;
   }, [matrices]);
-  return <instancedMesh ref={ref} args={[geometry, undefined, matrices.length]} castShadow>
+  return <instancedMesh ref={ref} count={0} args={[geometry, undefined, matrices.length]} castShadow>
     <meshStandardMaterial color={color} metalness={metalness} roughness={0.37} />
   </instancedMesh>;
 }
@@ -144,6 +145,7 @@ export function WheelLEDs() {
   useEffect(() => {
     if (!ref.current) return;
     positions.forEach(([x, y, z], i) => ref.current!.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
+    ref.current.count = positions.length;
     ref.current.instanceMatrix.needsUpdate = true;
   }, [positions, matrix]);
   useFrame(() => {
@@ -156,7 +158,7 @@ export function WheelLEDs() {
     });
     if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
   });
-  return <instancedMesh ref={ref} args={[undefined, undefined, positions.length]}>
+  return <instancedMesh ref={ref} count={0} args={[undefined, undefined, positions.length]}>
     <sphereGeometry args={[0.078, 8, 6]} /><meshBasicMaterial color="white" toneMapped={false} />
   </instancedMesh>;
 }

@@ -93,7 +93,7 @@ import { RemoteVisitors, SharedLuckyActor } from './RemoteVisitors';
 import { ambientAudio, audioGuide } from '../lib/audioGuide';
 import { FootstepSurface, spatialAudio } from '../lib/spatialAudio';
 import { visitorSync } from '../lib/visitorSync';
-import { boardingCabin, cabinPosition, FERRIS_WHEEL, isCabinAtPlatform, wheelAngle } from './ferrisWheelLayout';
+import { boardingCabin, isCabinAtPlatform, type WheelRideSeat } from './ferrisWheelLayout';
 import {
   SOCIAL_LABELS,
   SocialIncomingRequest,
@@ -1081,6 +1081,8 @@ export function MuseumScene({
         setIncomingSocial(null);
         setOutgoingSocial(null);
         setActiveSocial(null);
+        wheelBoardPendingRef.current = false;
+        setWheelRide(null);
       } else if (ev.type === 'vehicle:state') {
         setSharedVehicle({ ...ev.vehicle });
       } else if (ev.type === 'vehicle:entered') {
@@ -1094,6 +1096,16 @@ export function MuseumScene({
         setIsDriving(false);
         setVehicleRole('none');
         showToast(ev.reason);
+      } else if (ev.type === 'wheel:entered') {
+        wheelBoardPendingRef.current = false;
+        setWheelRide(ev.ride);
+        setWheelPass(false);
+        showToast(`Cabin ${ev.ride.cabin + 1} · Seat ${ev.ride.seat + 1} of 2 allocated. Enjoy the ride!`);
+      } else if (ev.type === 'wheel:denied') {
+        wheelBoardPendingRef.current = false;
+        showToast(ev.reason);
+      } else if (ev.type === 'wheel:exited') {
+        setWheelRide(null);
       } else if (ev.type === 'visitor:wave') {
         if (ev.targetId && ev.targetId === visitorProfile.id && ev.fromName) {
           showToast(`${ev.fromName} waved at you`);
@@ -1197,13 +1209,17 @@ export function MuseumScene({
     yaw: number;
     nonce: number;
   } | null>(null);
-  const [wheelRide, setWheelRide] = useState<number | null>(null);
+  const [wheelRide, setWheelRide] = useState<WheelRideSeat | null>(null);
+  const wheelBoardPendingRef = useRef(false);
   const [wheelExitPending, setWheelExitPending] = useState(false);
   useEffect(() => {
+    if (wheelRide != null) visitorSync.requestWheelExit();
+    wheelBoardPendingRef.current = false;
     setWheelRide(null);
     setWheelExitPending(false);
   }, [teleportTarget]);
   const finishWheelExit = useCallback(() => {
+    visitorSync.requestWheelExit();
     setWheelRide(null);
     setWheelExitPending(false);
     setTeleportTarget({ pos: [-42.2, 0.05, 62], yaw: -Math.PI / 2, nonce: Date.now() });
@@ -1212,7 +1228,7 @@ export function MuseumScene({
   useEffect(() => {
     if (!wheelExitPending || wheelRide == null) return;
     const timer = window.setInterval(() => {
-      if (isCabinAtPlatform(wheelRide, visitorSync.getServerNowMs())) finishWheelExit();
+      if (isCabinAtPlatform(wheelRide.cabin, visitorSync.getServerNowMs())) finishWheelExit();
     }, 100);
     return () => window.clearInterval(timer);
   }, [wheelExitPending, wheelRide, finishWheelExit]);
@@ -1496,7 +1512,7 @@ export function MuseumScene({
             showToast('Exit cancelled.');
             return;
           }
-          if (!isCabinAtPlatform(wheelRide, now)) {
+          if (!isCabinAtPlatform(wheelRide.cabin, now)) {
             setWheelExitPending(true);
             showToast('Exit requested. You will get off when the cabin returns.');
             return;
@@ -1512,19 +1528,14 @@ export function MuseumScene({
             showToast('Wait for a cabin to reach the platform, then board.');
             return;
           }
-          const p = cabinPosition(cabin, wheelAngle(now));
-          const occupied = Array.from(visitorSync.remoteVisitors.values()).some(v =>
-            v.animState === 'sit' && Math.abs(v.x - FERRIS_WHEEL.x) < 0.7 &&
-            Math.abs(v.z - (FERRIS_WHEEL.z - p.x)) < 0.7 && Math.abs(v.y - (p.y - 1.65)) < 0.8
-          );
-          if (occupied) {
-            showToast('This cabin is occupied. Wait for the next available cabin.');
+          if (wheelBoardPendingRef.current) {
+            showToast('Allocating one of the two cabin seats…');
             return;
           }
           visitorSync.cancelActiveSocial();
-          setWheelPass(false);
-          setWheelRide(cabin);
-          showToast('Enjoy the ride! Press E at the platform to exit.');
+          wheelBoardPendingRef.current = true;
+          visitorSync.requestWheelBoard(cabin);
+          showToast('Allocating your two-person cabin seat…');
         }
         return;
       }
@@ -1687,7 +1698,7 @@ export function MuseumScene({
           ? 'Gate unlocked · Walk inside anytime'
           : null;
 
-  const bgColor = '#12100E';
+  const bgColor = '#091426';
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#12100E]">

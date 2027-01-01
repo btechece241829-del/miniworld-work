@@ -16,6 +16,7 @@ import type {
 } from '../types/social';
 import { DEFAULT_SOCIAL_PREFERENCES } from '../types/social';
 import type { MuseumState } from '../types/museum';
+import type { WheelRideSeat, WheelSeatIndex } from '../museum3d/ferrisWheelLayout';
 
 const SOCIAL_PREFS_STORAGE_KEY = 'galerie_social_prefs_v1';
 
@@ -41,6 +42,9 @@ export type VisitorSyncEvent =
   | { type: 'vehicle:state'; vehicle: SharedVehicleState }
   | { type: 'vehicle:entered'; role: 'driver' | 'passenger'; vehicle: SharedVehicleState }
   | { type: 'vehicle:denied'; reason: string }
+  | { type: 'wheel:entered'; ride: WheelRideSeat }
+  | { type: 'wheel:denied'; reason: string }
+  | { type: 'wheel:exited' }
   | { type: 'visitor:wave'; id: string; waveNonce: number; targetId?: string | null; fromName?: string }
   | { type: 'lucky:action'; id: string; action: 'pet' | 'bark' | 'jump'; petNonce: number; barkNonce: number }
   | { type: 'gallery:sync'; reason: string; artworkId?: string; gallery: MuseumState }
@@ -115,6 +119,7 @@ class VisitorSyncClient {
   public isConnected = false;
   public luckyControllerId: string | null = null;
   public sharedLucky: LuckyState | null = null;
+  public wheelRide: WheelRideSeat | null = null;
 
   private applySharedLucky(controllerId: string | null, state: LuckyState | null, action?: 'follow' | 'sit' | 'come' | 'pet') {
     this.luckyControllerId = controllerId;
@@ -237,6 +242,7 @@ class VisitorSyncClient {
     this.isConnected = false;
     this.remoteVisitors.clear();
     this.activeSocialSessions.clear();
+    this.wheelRide = null;
     this.incomingRequest = null;
     this.outgoingRequest = null;
   }
@@ -416,6 +422,27 @@ class VisitorSyncClient {
             }
           }
         }
+        return;
+      }
+
+      if (type === 'wheel:entered') {
+        const cabin = typeof msg.cabin === 'number' ? Math.floor(msg.cabin) : -1;
+        const seat = msg.seat === 0 || msg.seat === 1 ? msg.seat as WheelSeatIndex : null;
+        if (cabin >= 0 && seat !== null) {
+          this.wheelRide = { cabin, seat };
+          this.emit({ type: 'wheel:entered', ride: this.wheelRide });
+        }
+        return;
+      }
+
+      if (type === 'wheel:denied') {
+        this.emit({ type: 'wheel:denied', reason: typeof msg.reason === 'string' ? msg.reason : 'No two-person cabin seat is available.' });
+        return;
+      }
+
+      if (type === 'wheel:exited') {
+        this.wheelRide = null;
+        this.emit({ type: 'wheel:exited' });
         return;
       }
 
@@ -676,6 +703,14 @@ class VisitorSyncClient {
       }
     }
     this.sendJson({ type: 'seat:exit' });
+  }
+
+  public requestWheelBoard(cabin: number) {
+    this.sendJson({ type: 'wheel:enter', cabin });
+  }
+
+  public requestWheelExit() {
+    this.sendJson({ type: 'wheel:exit' });
   }
 
   public sendDJClaim() {

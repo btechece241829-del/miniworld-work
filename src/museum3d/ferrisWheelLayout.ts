@@ -5,8 +5,15 @@ export const FERRIS_WHEEL = {
 
 // These cabins carry the park's simulated visitors. Other cabins remain available to players.
 export const WHEEL_NPC_CABINS = [1, 4, 7, 10, 13, 15] as const;
+export const WHEEL_SEAT_COUNT = 2 as const;
 export const WHEEL_TICKET_POINT = { x: -36.1, z: 70.2 } as const;
 export const WHEEL_BOARD_POINT = { x: -42.2, z: 62 } as const;
+
+export type WheelSeatIndex = 0 | 1;
+export interface WheelRideSeat {
+  cabin: number;
+  seat: WheelSeatIndex;
+}
 
 export function wheelAngle(timeMs: number): number {
   return ((timeMs % FERRIS_WHEEL.periodMs) / FERRIS_WHEEL.periodMs) * Math.PI * 2;
@@ -18,6 +25,20 @@ export function cabinPosition(index: number, angle: number) {
   return {
     x: FERRIS_WHEEL.radius * Math.sin(theta),
     y: FERRIS_WHEEL.hubY - FERRIS_WHEEL.radius * Math.cos(theta),
+  };
+}
+
+// The two seats sit side-by-side across the cabin bench. The wheel group is
+// rotated 90 degrees in the world, so the local bench X offset becomes a
+// world-Z offset. Keeping this calculation shared makes both riders line up
+// with the visible pair of cushions and with each other over the network.
+export function cabinSeatPosition(ride: WheelRideSeat, angle: number) {
+  const cabin = cabinPosition(ride.cabin, angle);
+  const localBenchX = ride.seat === 0 ? -0.24 : 0.24;
+  return {
+    x: FERRIS_WHEEL.x,
+    y: cabin.y - 1.65,
+    z: FERRIS_WHEEL.z - cabin.x - localBenchX,
   };
 }
 
@@ -57,4 +78,6 @@ export const WHEEL_COLLIDERS = [
   { minX: -48.1, maxX: -47.1, minZ: 60.8, maxZ: 63.2, maxY: 1.3 },
   ...[-37.3, -35.4].map(x => ({ minX: x - 0.07, maxX: x + 0.07, minZ: 66.2, maxZ: 68.6, maxY: 1.05 })),
   { minX: -38.0, maxX: -36.6, minZ: 53.2, maxZ: 55.4, maxY: 1.0 },
+  // The freestanding observation-wheel sign, kept out of the spring-arm camera path.
+  { minX: -40.05, maxX: -39.72, minZ: 53.45, maxZ: 58.45, maxY: 3.0 },
 ];

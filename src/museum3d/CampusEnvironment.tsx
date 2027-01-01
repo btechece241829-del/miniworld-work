@@ -1020,9 +1020,11 @@ export const CampusEnvironment = memo(function CampusEnvironment({
   return (
     <group>
       {/* Evening Twilight Gradient Sky Dome (zero fog/cloud inside museum) */}
-      <mesh position={[0, 0, 20]}>
-        <sphereGeometry args={[185, 28, 20]} />
-        <meshBasicMaterial map={assets.skyTex} side={THREE.BackSide} depthWrite={false} />
+      <mesh position={[0, 0, 0]} frustumCulled={false}>
+        {/* Oversized, depth-disabled dome prevents a curved near-surface edge from
+            appearing as a black cloud when the camera is turned toward the wheel. */}
+        <sphereGeometry args={[600, 32, 20]} />
+        <meshBasicMaterial map={assets.skyTex} side={THREE.BackSide} depthWrite={false} depthTest={false} />
       </mesh>
 
       {/* Continuous Parkland Grounds (260m x 260m, eliminates floating void) */}

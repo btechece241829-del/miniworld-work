@@ -39,7 +39,15 @@ import { createContactShadowMap } from './textures';
 import { AVATAR_HEAD_OFFSET_Y, VisitorAvatarMesh } from './VisitorAvatarMesh';
 import { evaluatePairedSocialPose, SocialJointPose } from './socialMotion';
 import { SOCIAL_PROXIMITY_RADIUS, SocialPreferences } from '../types/social';
-import { cabinPosition, FERRIS_WHEEL, wheelAngle, WHEEL_BOARD_POINT, WHEEL_TICKET_POINT } from './ferrisWheelLayout';
+import {
+  cabinSeatPosition,
+  FERRIS_WHEEL,
+  WheelRideSeat,
+  WHEEL_BOARD_POINT,
+  WHEEL_COLLIDERS,
+  WHEEL_TICKET_POINT,
+  wheelAngle,
+} from './ferrisWheelLayout';
 
 export interface NearbyVisitorTarget {
   id: string;
@@ -69,7 +77,7 @@ interface VisitorCharacterProps {
   pointerLockEnabled?: boolean;
   appearance?: VisitorAppearance;
   isDriving?: boolean;
-  wheelRide?: number | null;
+  wheelRide?: WheelRideSeat | null;
   vehicleRole?: VehicleSeatRole;
   remoteDriverPresent?: boolean;
   remotePassengerPresent?: boolean;
@@ -152,6 +160,9 @@ const CHARACTER_RADIUS = 0.36;
 const DEFAULT_CAM_DIST = 3.25;
 const MIN_CAM_DIST = 1.8;
 const MAX_CAM_DIST = 5.6;
+const LOOK_UP_MIN_PITCH = -0.62;
+const WHEEL_CAMERA_RANGE = 18;
+const WHEEL_CAMERA_MAX_DIST = 14.5;
 const BASE_FOV = 50;
 const RUN_FOV = 56;
 const SEATED_FOV = 47;
@@ -506,6 +517,15 @@ export function VisitorCharacter({
   }, [exhibits, gateOpen]);
   const frameCollidersRef = useRef(frameColliders);
   frameCollidersRef.current = frameColliders;
+  // Wheel structures remain solid for walking, but should not act as a wall
+  // for the spring-arm camera. This keeps the full attraction in view when
+  // the player drags upward beside it.
+  const cameraColliders = useMemo(
+    () => frameColliders.filter((box) => !WHEEL_COLLIDERS.includes(box)),
+    [frameColliders]
+  );
+  const cameraCollidersRef = useRef(cameraColliders);
+  cameraCollidersRef.current = cameraColliders;
 
   // Sync player beside driver door cleanly upon exiting vehicle
   useEffect(() => {
@@ -695,7 +715,7 @@ export function VisitorCharacter({
         camYawRef.current -= e.movementX * 0.0028;
         camPitchRef.current = THREE.MathUtils.clamp(
           camPitchRef.current + e.movementY * 0.0024,
-          -0.08,
+          LOOK_UP_MIN_PITCH,
           0.74
         );
         lastManualLookTimeRef.current = performance.now() * 0.001;
@@ -709,7 +729,7 @@ export function VisitorCharacter({
       camYawRef.current -= dx * 0.0046;
       camPitchRef.current = THREE.MathUtils.clamp(
         camPitchRef.current + dy * 0.0038,
-        -0.08,
+        LOOK_UP_MIN_PITCH,
         0.74
       );
       lastManualLookTimeRef.current = performance.now() * 0.001;
@@ -885,8 +905,8 @@ export function VisitorCharacter({
     }
 
     if (wheelRide != null) {
-      const p = cabinPosition(wheelRide, wheelAngle(visitorSync.getServerNowMs()));
-      pos.set(FERRIS_WHEEL.x, p.y - 1.65, FERRIS_WHEEL.z - p.x);
+      const p = cabinSeatPosition(wheelRide, wheelAngle(visitorSync.getServerNowMs()));
+      pos.set(p.x, p.y, p.z);
       charYawRef.current = -Math.PI / 2;
       vel.x = 0;
       vel.y = 0;
@@ -1566,10 +1586,14 @@ export function VisitorCharacter({
 
     // Subtle distance adaptation (closer during social intimacy/sitting, wider & back when running)
     const socialCamDistBoost = socialPose && socialPose.phase !== 'approaching' ? -0.95 : 0;
+    const wheelDistance = Math.hypot(pos.x - FERRIS_WHEEL.x, pos.z - FERRIS_WHEEL.z);
+    const wheelFocus = smoothstep01(1 - wheelDistance / WHEEL_CAMERA_RANGE);
+    const wheelLookUp = smoothstep01((-camPitchRef.current - 0.02) / 0.48);
+    const wheelFrameBlend = wheelFocus * wheelLookUp;
     const targetDist = THREE.MathUtils.clamp(
-      camDistDesiredRef.current + (rb * 0.45) - (idleWeight * 0.16) - (seatW * 0.42) + socialCamDistBoost,
+      camDistDesiredRef.current + (rb * 0.45) - (idleWeight * 0.16) - (seatW * 0.42) + socialCamDistBoost + wheelFrameBlend * 9.5,
       MIN_CAM_DIST,
-      MAX_CAM_DIST + 0.5
+      THREE.MathUtils.lerp(MAX_CAM_DIST + 0.5, WHEEL_CAMERA_MAX_DIST, wheelFrameBlend)
     );
     camDistCurrentRef.current = THREE.MathUtils.damp(camDistCurrentRef.current, targetDist, 5.5, dt);
 
@@ -1615,7 +1639,7 @@ export function VisitorCharacter({
     }
 
     // Subtle upward-pitch adaptation so gazing at soaring 7.8m skylights feels effortless
-    const lookUpFactor = Math.max(0, -camPitchRef.current / 0.14);
+    const lookUpFactor = THREE.MathUtils.clamp(Math.max(0, -camPitchRef.current) / 0.62, 0, 1);
     const armDist = camDistCurrentRef.current + teleportDollyOffset;
 
     _idealCamPos.set(
@@ -1633,7 +1657,7 @@ export function VisitorCharacter({
       pivotPosRef.current,
       _idealCamPos,
       0.3,
-      fColliders
+      cameraCollidersRef.current
     );
 
     // Fast pull-in when hitting a wall (zero clipping), smooth cinematic glide-out when clearing it
@@ -1649,10 +1673,13 @@ export function VisitorCharacter({
     }
 
     // Look slightly ahead of pivot so the room & framed exhibits feel expansive
+    const baseLookX = pivotPosRef.current.x - Math.sin(camYawRef.current) * 0.45;
+    const baseLookY = pivotPosRef.current.y + 0.04 + lookUpFactor * 0.18;
+    const baseLookZ = pivotPosRef.current.z - Math.cos(camYawRef.current) * 0.45;
     _lookTarget.set(
-      pivotPosRef.current.x - Math.sin(camYawRef.current) * 0.45,
-      pivotPosRef.current.y + 0.04 + lookUpFactor * 0.18,
-      pivotPosRef.current.z - Math.cos(camYawRef.current) * 0.45
+      THREE.MathUtils.lerp(baseLookX, FERRIS_WHEEL.x, wheelFrameBlend * 0.72),
+      THREE.MathUtils.lerp(baseLookY, FERRIS_WHEEL.hubY, wheelFrameBlend * 0.72),
+      THREE.MathUtils.lerp(baseLookZ, FERRIS_WHEEL.z, wheelFrameBlend * 0.72)
     );
     camera.lookAt(_lookTarget);
 
@@ -1660,7 +1687,11 @@ export function VisitorCharacter({
     const pCam = camera as THREE.PerspectiveCamera;
     if (pCam.isPerspectiveCamera) {
       const movingFov = THREE.MathUtils.lerp(BASE_FOV, RUN_FOV, rb * gw);
-      const targetFov = THREE.MathUtils.lerp(movingFov, SEATED_FOV, seatW);
+      const targetFov = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(movingFov, SEATED_FOV, seatW),
+        60,
+        wheelFrameBlend * 0.8
+      );
       if (Math.abs(pCam.fov - targetFov) > 0.04) {
         pCam.fov = THREE.MathUtils.damp(pCam.fov, targetFov, 4.8, dt);
         pCam.updateProjectionMatrix();

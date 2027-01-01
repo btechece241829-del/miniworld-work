@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FERRIS_WHEEL as W, wheelAngle, cabinPosition, boardingCabin, isCabinAtPlatform, isWheelClearArea } from '../src/museum3d/ferrisWheelLayout.ts';
+import { FERRIS_WHEEL as W, wheelAngle, cabinPosition, cabinSeatPosition, boardingCabin, isCabinAtPlatform, isWheelClearArea, WHEEL_SEAT_COUNT } from '../src/museum3d/ferrisWheelLayout.ts';
 import { BROADLEAF_TREES, CYPRESS_TREES, CAMPUS_STATIC_COLLIDERS } from '../src/museum3d/campusLayout.ts';
 import { resolveCharacterCollisions } from '../src/museum3d/floorplan.ts';
 
@@ -11,6 +11,11 @@ close(bottom.x, 0); close(bottom.y, W.hubY - W.radius);
 close(top.y, W.hubY + W.radius);
 assert.ok(bottom.y - 1.67 > 0.05, 'Cabin floor must clear the platform');
 assert.equal(boardingCabin(0), 0);
+assert.equal(WHEEL_SEAT_COUNT, 2);
+const seatA = cabinSeatPosition({ cabin: 0, seat: 0 }, 0);
+const seatB = cabinSeatPosition({ cabin: 0, seat: 1 }, 0);
+assert.ok(Math.abs(seatA.z - seatB.z) > 0.4, 'Couple cabin seats must be separated');
+assert.equal(seatA.x, seatB.x);
 assert.equal(isCabinAtPlatform(0, W.periodMs / 4), false);
 for (let ms = 0; ms < W.periodMs; ms += 100) {
   const angle = wheelAngle(ms);

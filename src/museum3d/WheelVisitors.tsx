@@ -9,8 +9,8 @@ const skins = ['#b97b54', '#e3ac83', '#805039', '#d79a71', '#9b6145', '#efbd98',
 const hair = ['#30241f', '#503125', '#24201f', '#68422a', '#30231e', '#302422', '#493029', '#231e1d', '#34302b'];
 const trousers = ['#293746', '#3f4048', '#35433e', '#39334a'];
 const UP = new THREE.Vector3(0, 1, 0);
-type Part = 'body' | 'sphere' | 'hair' | 'limb' | 'box' | 'shadow';
-const PARTS: Part[] = ['body', 'sphere', 'hair', 'limb', 'box', 'shadow'];
+type Part = 'body' | 'sphere' | 'hair' | 'limb' | 'box';
+const PARTS: Part[] = ['body', 'sphere', 'hair', 'limb', 'box'];
 const CAPACITY = 320;
 
 // Articulated, instanced guests keep the attraction inexpensive even on lower graphics tiers.
@@ -27,8 +27,8 @@ export function WheelVisitors() {
       color, base: new THREE.Matrix4(), local: new THREE.Matrix4(), world: new THREE.Matrix4(),
       p: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion(),
       a: new THREE.Vector3(), b: new THREE.Vector3(), dir: new THREE.Vector3(),
-      identity: new THREE.Quaternion(), shadowQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2),
-      counts: { body: 0, sphere: 0, hair: 0, limb: 0, box: 0, shadow: 0 },
+      identity: new THREE.Quaternion(),
+      counts: { body: 0, sphere: 0, hair: 0, limb: 0, box: 0 },
     };
   }, []);
   useFrame(() => {
@@ -84,7 +84,6 @@ export function WheelVisitors() {
         put('sphere', hand[0], hand[1], hand[2], 0.05, 0.068, 0.045, skin);
       }
       if (g.pose === 'photo') put('box', 0, head - 0.1, 0.37, 0.17, 0.10, 0.035, '#202a32');
-      if (!seated) put('shadow', 0, 0.012, 0, 0.34, 0.26, 1, '#182024', s.shadowQ);
     });
     PARTS.forEach(k => {
       const mesh = refs.current[k];
@@ -95,15 +94,13 @@ export function WheelVisitors() {
     });
   });
   return <group>
-    {PARTS.map(part => <instancedMesh key={part} ref={el => { if (el) { refs.current[part] = el; el.count = 0; } }}
+    {PARTS.map(part => <instancedMesh key={part} ref={el => { if (el) { refs.current[part] = el; el.count = 0; } }} count={0}
       args={[undefined, undefined, CAPACITY]} frustumCulled={false}>
       {part === 'body' ? <cylinderGeometry args={[1, 0.75, 1, 10]} />
         : part === 'sphere' ? <sphereGeometry args={[1, 10, 8]} />
         : part === 'hair' ? <sphereGeometry args={[1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.57]} />
-        : part === 'limb' ? <cylinderGeometry args={[1, 1, 1, 8]} />
-        : part === 'shadow' ? <circleGeometry args={[1, 16]} /> : <boxGeometry args={[1, 1, 1]} />}
-      {part === 'shadow' ? <meshBasicMaterial color="white" transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} />
-        : <meshStandardMaterial color="white" roughness={0.78} />}
+        : part === 'limb' ? <cylinderGeometry args={[1, 1, 1, 8]} /> : <boxGeometry args={[1, 1, 1]} />}
+      <meshStandardMaterial color="white" roughness={0.78} />
     </instancedMesh>)}
   </group>;
 }

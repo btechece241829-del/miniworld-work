@@ -381,12 +381,15 @@ export function createRoadSignTexture(line1: string, line2: string, arrow: strin
 export function createTwilightSkyTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(32, 512);
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0.0, '#090D16');
-  grad.addColorStop(0.32, '#111827');
-  grad.addColorStop(0.47, '#1F2633');
-  grad.addColorStop(0.51, '#3B2F24'); // warm architectural evening horizon glow
-  grad.addColorStop(0.56, '#1B1815');
-  grad.addColorStop(1.0, '#100E0C');
+  // Keep both poles in the same twilight family. The previous near-black
+  // lower stop made the inside of the sky sphere read as a giant black disc
+  // whenever the camera turned upward near the park.
+  grad.addColorStop(0.0, '#142443');
+  grad.addColorStop(0.32, '#1F3658');
+  grad.addColorStop(0.47, '#425873');
+  grad.addColorStop(0.51, '#A1744E'); // warm architectural evening horizon glow
+  grad.addColorStop(0.56, '#342D31');
+  grad.addColorStop(1.0, '#17243A');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 32, 512);
 
