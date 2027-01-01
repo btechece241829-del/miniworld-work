@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const port = await new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.once('error', reject);
+  probe.listen(0, '127.0.0.1', () => {
+    const address = probe.address();
+    probe.close(() => resolve(address.port));
+  });
+});
+const server = spawn(process.execPath, ['--import', 'tsx', 'scripts/start.mjs'], {
+  env: { ...process.env, PORT: String(port), NODE_ENV: 'production' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let logs = '';
+server.stdout.on('data', (chunk) => { logs += chunk; });
+server.stderr.on('data', (chunk) => { logs += chunk; });
+
+try {
+  const deadline = Date.now() + 15000;
+  let response;
+  while (Date.now() < deadline) {
+    try {
+      response = await fetch(`http://127.0.0.1:${port}/api/health`, { cache: 'no-store' });
+      if (response.ok) break;
+    } catch {
+      // The listener may still be starting.
+    }
+    await delay(50);
+  }
+  assert.ok(response?.ok, `health endpoint did not become ready\n${logs}`);
+  const health = await response.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.status, 'healthy');
+  assert.equal(health.environment, 'production');
+  assert.equal(typeof health.connections, 'number');
+  assert.equal(typeof health.uptimeSeconds, 'number');
+  assert.equal(typeof health.memoryMb, 'number');
+  assert.match(health.timestamp, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(server.exitCode, null);
+  console.log('PASS: production health reports status, sockets, uptime, memory, and timestamp');
+} finally {
+  server.kill();
+}

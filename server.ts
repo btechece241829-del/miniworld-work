@@ -656,7 +656,19 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, visitors: visitors.size });
+    const memory = process.memoryUsage();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      status: 'healthy',
+      visitors: visitors.size,
+      connections: allConnectedSockets.size,
+      uptimeSeconds: Math.round(process.uptime()),
+      memoryMb: Math.round(memory.rss / 1024 / 1024),
+      node: process.version,
+      environment: isProd ? 'production' : 'development',
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.get('/api/visitors/count', (_req, res) => {
