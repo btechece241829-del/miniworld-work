@@ -350,7 +350,7 @@ function endSocialSession(sessionId: string, reason: 'completed' | 'cancelled' |
   }
   socialPairCooldowns.set(
     getPairKey(session.initiatorId, session.partnerId),
-    Date.now() + (reason === 'completed' ? 1800 : SOCIAL_PAIR_COOLDOWN_MS)
+    Date.now() + SOCIAL_PAIR_COOLDOWN_MS
   );
   broadcastJson({
     type: 'social:ended',

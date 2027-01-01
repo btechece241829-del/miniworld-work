@@ -74,8 +74,10 @@ export interface SocialTimelineSpec {
 export const SOCIAL_PROXIMITY_RADIUS = 2.05;
 export const SOCIAL_MAX_SERVER_DISTANCE = 2.85;
 export const SOCIAL_REQUEST_TTL_MS = 14000;
-export const SOCIAL_PAIR_COOLDOWN_MS = 6000;
-export const SOCIAL_DECLINE_LOCKOUT_MS = 12000;
+// Responses are allowed immediately after an interaction/request completes.
+// Active-session validation still prevents overlapping interactions.
+export const SOCIAL_PAIR_COOLDOWN_MS = 0;
+export const SOCIAL_DECLINE_LOCKOUT_MS = 0;
 
 export const SOCIAL_TIMELINES: Record<PairedSocialInteractionType, SocialTimelineSpec> = {
   handshake: {
