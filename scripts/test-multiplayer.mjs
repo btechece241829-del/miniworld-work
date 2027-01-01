@@ -38,7 +38,11 @@ async function waitFor(check, description) {
   throw Error('Timed out waiting for ' + description + '\n' + logs);
 }
 async function connect(id, name) {
-  const socket = new WebSocket('ws://127.0.0.1:' + port + '/ws/visitors');
+  // Simulate an Apache page on the default HTTP port forwarding WebSockets to
+  // a different Node port: the hostname is trusted even when ports differ.
+  const socket = new WebSocket('ws://127.0.0.1:' + port + '/ws/visitors', {
+    origin: 'http://127.0.0.1',
+  });
   sockets.push(socket);
   const messages = [];
   socket.on('message', data => messages.push(JSON.parse(data.toString())));

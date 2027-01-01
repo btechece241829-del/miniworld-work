@@ -89,6 +89,7 @@ class VisitorSyncClient {
   private initialPos = { x: -2.5, y: 0, z: 96, yaw: 0 };
   private reconnectTimer: number | null = null;
   private reconnectAttempt = 0;
+  private socketEndpointIndex = 0;
   private intentionallyClosed = false;
   private lastMoveSent = 0;
   private lastLuckySent = 0;
@@ -256,6 +257,7 @@ class VisitorSyncClient {
       }
       this.ws = null;
     }
+    this.socketEndpointIndex = 0;
     this.isConnected = false;
     this.clearTransientConnectionState();
   }
@@ -267,7 +269,16 @@ class VisitorSyncClient {
     }
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${window.location.host}/ws/visitors`;
+    const primaryUrl = `${protocol}//${window.location.host}/ws/visitors`;
+    const socketUrls = [primaryUrl];
+    // If Apache serves the page on port 80/8089 but its WebSocket proxy is not
+    // enabled, try the Node listener directly on the same LAN host. The normal
+    // Apache route remains first and is used whenever it works.
+    if (protocol === 'ws:' && window.location.port !== '3191') {
+      const directUrl = `ws://${window.location.hostname}:3191/ws/visitors`;
+      if (directUrl !== primaryUrl) socketUrls.push(directUrl);
+    }
+    const url = socketUrls[this.socketEndpointIndex % socketUrls.length];
 
     let socket: WebSocket;
     try {
@@ -625,6 +636,9 @@ class VisitorSyncClient {
       this.emit({ type: 'count', count: this.getOnlineCount() });
       this.emit({ type: 'disconnected' });
       if (!this.intentionallyClosed) {
+        if (socketUrls.length > 1) {
+          this.socketEndpointIndex = (this.socketEndpointIndex + 1) % socketUrls.length;
+        }
         this.scheduleReconnect();
       }
     };

@@ -1005,13 +1005,23 @@ async function startServer() {
     verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) => {
       if (!origin) return true;
       try {
-        const originHost = new URL(origin).host.toLowerCase();
-        const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
-        const host = String(req.headers.host || '').toLowerCase();
-        if (forwardedHost && originHost === forwardedHost) return true;
-        if (host && originHost === host) return true;
+        const originHost = new URL(origin).hostname.toLowerCase();
+        const forwardedRaw = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+        const hostRaw = String(req.headers.host || '').trim();
+        const hostnameOnly = (raw: string) => {
+          if (!raw) return '';
+          try {
+            return new URL(`http://${raw}`).hostname.toLowerCase();
+          } catch {
+            return raw.toLowerCase().replace(/^\[/, '').replace(/\]$/, '').split(':')[0];
+          }
+        };
+        // Compare hostnames rather than ports: Apache may serve the page on
+        // port 80/8089 while forwarding WebSockets to Node on port 3191.
+        if (originHost && originHost === hostnameOnly(forwardedRaw)) return true;
+        if (originHost && originHost === hostnameOnly(hostRaw)) return true;
         // Allow localhost / 127.0.0.1 in local dev
-        if (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(originHost)) return true;
+        if (/^(localhost|127\.0\.0\.1)$/.test(originHost)) return true;
         return false;
       } catch {
         return false;
