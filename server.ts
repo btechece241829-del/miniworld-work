@@ -698,6 +698,7 @@ async function startServer() {
   // Keep one predictable local entry point. Apache can proxy this same
   // listener to http://localhost, while `npm run dev` adds Vite hot reload.
   const port = Number(process.env.PORT) || 3188;
+  const host = process.env.HOST || '127.0.0.1';
   const isProd = process.env.NODE_ENV === 'production';
 
   app.get('/api/health', (_req, res) => {
@@ -1949,7 +1950,11 @@ async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        host: '127.0.0.1',
+        ws: process.env.DISABLE_HMR === 'true' ? false : { host: '127.0.0.1' },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -1977,7 +1982,7 @@ async function startServer() {
     }
   }
 
-  server.listen(port, '0.0.0.0', () => {
+  server.listen(port, host, () => {
     console.log(`Galerie server listening on http://localhost:${port}`);
   });
 }

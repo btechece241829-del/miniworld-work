@@ -82,7 +82,7 @@ import { MuseumArchitecture } from './MuseumArchitecture';
 import { CampusEnvironment } from './CampusEnvironment';
 import { DayNightSystem, type DayNightMode } from './DayNightSystem';
 import { CampusVehicle } from './CampusVehicle';
-import { CampusMotorbike } from './CampusMotorbike';
+import { CampusSuperbike } from './CampusSuperbike';
 import { MuseumNPCs } from './MuseumNPCs';
 import { ArtworkExhibits } from './ArtworkExhibits';
 import {
@@ -1977,7 +1977,7 @@ export function MuseumScene({
               onTelemetryChange={setVehicleTelemetry}
             />
 
-            <CampusMotorbike
+            <CampusSuperbike
               isDriving={isDriving && activeVehicleKind === 'bike'}
               vehicleRole={vehicleRole}
               inputActive={controlsActive}

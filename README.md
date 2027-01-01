@@ -19,6 +19,8 @@ When Apache is enabled with `apache/miniworld.conf.example`, open `http://localh
 
 Copy .env.example to .env if you need the optional application settings. Fill in the values for your deployment. Keep .env and the storage folder out of Git.
 
+The server binds to `127.0.0.1` by default, so it is only reachable from the local machine. Set `HOST` explicitly (for example, `0.0.0.0`) only when you intend to expose it to other devices or place it behind a network-facing proxy.
+
 ## Using Apache
 
 Run the Node application as a persistent service. Apache can sit in front of it and forward the application traffic, including WebSocket connections at /ws/visitors. The HTTP API is under /api. The Node process can also serve the built frontend from dist.
