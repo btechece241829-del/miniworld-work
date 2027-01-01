@@ -13,7 +13,8 @@
     "lint": "tsc --noEmit",
     "test:multiplayer": "node --import tsx scripts/test-multiplayer.mjs",
     "test:shared-sky": "node --import tsx scripts/test-shared-sky.mjs",
-    "test:shared-dj": "node --import tsx scripts/test-shared-dj.mjs"
+    "test:shared-dj": "node --import tsx scripts/test-shared-dj.mjs",
+    "test:production-stress": "node --import tsx scripts/test-production-stress.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
