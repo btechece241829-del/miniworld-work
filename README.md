@@ -13,7 +13,7 @@ From the project folder, run:
     npm run build
     npm start
 
-The server defaults to port 3000. Set the PORT environment variable to use another port. The production launcher serves the built frontend from dist.
+The server uses port 3191 by default. Run `npm run dev` during development; it serves the frontend through Vite middleware with hot reload, so edits appear in the same browser tab without a rebuild or port change. The production launcher serves the built frontend from dist.
 
 Copy .env.example to .env if you need the optional application settings. Fill in the values for your deployment. Keep .env and the storage folder out of Git.
 
