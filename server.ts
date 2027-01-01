@@ -48,6 +48,7 @@ type VisitorGender = 'male' | 'female';
 type VisitorAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'wave' | 'driving' | 'passenger' | 'dance';
 type LuckyAnimState = 'idle' | 'walk' | 'run' | 'sit' | 'sniff' | 'sleep' | 'jump' | 'pet' | 'look' | 'bench_sit' | 'dance' | 'play_bow' | 'butterfly_catch' | 'pool_watch' | 'drink';
 type VehicleSeatRole = 'none' | 'driver' | 'passenger';
+type DayNightMode = 'auto' | 'day' | 'night';
 
 interface LuckyState {
   x: number;
@@ -251,6 +252,10 @@ function sanitizeRole(raw: unknown): VehicleSeatRole {
   return 'none';
 }
 
+function sanitizeDayNightMode(raw: unknown): DayNightMode {
+  return raw === 'day' || raw === 'night' ? raw : 'auto';
+}
+
 function sanitizeLuckyAnim(raw: unknown): LuckyAnimState {
   if (typeof raw === 'string' && VALID_LUCKY_ANIM.has(raw as LuckyAnimState)) {
     return raw as LuckyAnimState;
@@ -278,6 +283,7 @@ function sanitizeLuckyState(raw: unknown, fallback: ConnectedVisitor, now: numbe
 const visitors = new Map<string, ConnectedVisitor>();
 let luckyControllerId: string | null = null;
 let sharedLucky: LuckyState | null = null;
+let sharedDayNightMode: DayNightMode = 'auto';
 const socketsByVisitor = new Map<string, ClientSocket>();
 const allConnectedSockets = new Set<ClientSocket>();
 
@@ -1128,6 +1134,7 @@ async function startServer() {
             dj: djState,
             luckyShared: { controllerId: luckyControllerId, state: sharedLucky },
             wheel: wheelStatePayload(),
+            skyMode: sharedDayNightMode,
           })
         );
 
@@ -1248,6 +1255,14 @@ async function startServer() {
         self.socialPrefs = sanitizeSocialPrefs(msg.prefs);
         self.updatedAt = now;
         broadcastJson({ type: 'social:prefs_updated', id: visitorId, socialPrefs: self.socialPrefs }, visitorId);
+        return;
+      }
+
+      if (type === 'world:sky') {
+        sharedDayNightMode = sanitizeDayNightMode(msg.mode);
+        // Broadcast to the sender as well as other visitors so the server's
+        // authoritative world state is applied consistently everywhere.
+        broadcastJson({ type: 'world:sky', mode: sharedDayNightMode, changedBy: visitorId });
         return;
       }
 

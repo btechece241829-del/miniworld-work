@@ -17,6 +17,7 @@ import type {
 import { DEFAULT_SOCIAL_PREFERENCES } from '../types/social';
 import type { MuseumState } from '../types/museum';
 import type { WheelRideSeat, WheelSeatIndex } from '../museum3d/ferrisWheelLayout';
+import type { DayNightMode } from '../museum3d/DayNightSystem';
 
 const SOCIAL_PREFS_STORAGE_KEY = 'galerie_social_prefs_v1';
 
@@ -46,6 +47,7 @@ export type VisitorSyncEvent =
   | { type: 'wheel:denied'; reason: string }
   | { type: 'wheel:exited' }
   | { type: 'wheel:state'; occupied: number; available: number; total: number; cabins: number }
+  | { type: 'world:sky'; mode: DayNightMode; changedBy?: string }
   | { type: 'visitor:wave'; id: string; waveNonce: number; targetId?: string | null; fromName?: string }
   | { type: 'lucky:action'; id: string; action: 'pet' | 'bark' | 'jump'; petNonce: number; barkNonce: number }
   | { type: 'gallery:sync'; reason: string; artworkId?: string; gallery: MuseumState }
@@ -122,6 +124,7 @@ class VisitorSyncClient {
   public sharedLucky: LuckyState | null = null;
   public wheelRide: WheelRideSeat | null = null;
   public wheelAvailability = { occupied: 0, available: 20, total: 20, cabins: 10 };
+  public skyMode: DayNightMode = 'auto';
 
   private applySharedLucky(controllerId: string | null, state: LuckyState | null, action?: 'follow' | 'sit' | 'come' | 'pet') {
     this.luckyControllerId = controllerId;
@@ -311,6 +314,10 @@ class VisitorSyncClient {
         this.occupiedSeats.clear();
         this.incomingRequest = null;
         this.outgoingRequest = null;
+        if (msg.skyMode === 'day' || msg.skyMode === 'night' || msg.skyMode === 'auto') {
+          this.skyMode = msg.skyMode;
+          this.emit({ type: 'world:sky', mode: this.skyMode });
+        }
         if (msg.wheel && typeof msg.wheel === 'object') {
           const wheel = msg.wheel as Record<string, unknown>;
           this.wheelAvailability = {
@@ -463,6 +470,18 @@ class VisitorSyncClient {
           cabins: typeof msg.cabins === 'number' ? msg.cabins : this.wheelAvailability.cabins,
         };
         this.emit({ type: 'wheel:state', ...this.wheelAvailability });
+        return;
+      }
+
+      if (type === 'world:sky') {
+        if (msg.mode === 'day' || msg.mode === 'night' || msg.mode === 'auto') {
+          this.skyMode = msg.mode;
+          this.emit({
+            type: 'world:sky',
+            mode: this.skyMode,
+            changedBy: typeof msg.changedBy === 'string' ? msg.changedBy : undefined,
+          });
+        }
         return;
       }
 
@@ -666,6 +685,10 @@ class VisitorSyncClient {
 
   public sendLuckyCommand(action: 'follow' | 'sit' | 'come' | 'pet') {
     this.sendJson({ type: 'lucky:command', action });
+  }
+
+  public setSkyMode(mode: DayNightMode) {
+    this.sendJson({ type: 'world:sky', mode });
   }
 
   public sendSocialRequest(toId: string, interactionType: PairedSocialInteractionType) {

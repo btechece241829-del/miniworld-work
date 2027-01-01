@@ -757,7 +757,10 @@ export function MuseumScene({
   };
 
   const cycleDayNight = () => {
-    setDayNightMode((current) => (current === 'auto' ? 'day' : current === 'day' ? 'night' : 'auto'));
+    const next = dayNightMode === 'auto' ? 'day' : dayNightMode === 'day' ? 'night' : 'auto';
+    // The server owns this world setting and broadcasts it to every visitor.
+    // Do not keep a private local-only sky mode.
+    visitorSync.setSkyMode(next);
   };
 
   // --- Campus, Ticketing, Vehicle & Verification State Machine ---
@@ -1077,6 +1080,8 @@ export function MuseumScene({
         setOnlineCount(ev.count);
       } else if (ev.type === 'connected') {
         setConnectionStatus('connected');
+      } else if (ev.type === 'world:sky') {
+        setDayNightMode(ev.mode);
       } else if (ev.type === 'lucky:shared') {
         setLuckyControllerId(ev.controllerId);
         if (ev.state) setLuckyMode(ev.state.mode);
