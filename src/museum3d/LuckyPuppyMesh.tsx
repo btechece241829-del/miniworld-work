@@ -427,15 +427,15 @@ export function createNameBadgeTexture(
   const bgColor = options?.bgColor ?? 'rgba(18, 16, 14, 0.84)';
   const dotColor = options?.dotColor;
 
-  const fontSize = 30;
-  const height = 58;
-  const padX = 19;
+  const fontSize = 31;
+  const height = 62;
+  const padX = 21;
   const dotRadius = dotColor ? 7 : 0;
   const dotGap = dotColor ? 12 : 0;
 
   const measureCanvas = document.createElement('canvas');
   const mctx = measureCanvas.getContext('2d');
-  const font = `600 ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  const font = `600 ${fontSize}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
   if (mctx) {
     mctx.font = font;
   }
@@ -448,13 +448,20 @@ export function createNameBadgeTexture(
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, width, height);
-    const radius = 13;
+    const radius = 18;
     ctx.beginPath();
     ctx.roundRect(1, 1, width - 2, height - 2, radius);
-    ctx.fillStyle = bgColor;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    const fill = ctx.createLinearGradient(0, 0, width, height);
+    fill.addColorStop(0, bgColor);
+    fill.addColorStop(1, 'rgba(10, 9, 8, 0.72)');
+    ctx.fillStyle = fill;
     ctx.fill();
+    ctx.shadowColor = 'transparent';
     ctx.strokeStyle = borderColor;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     let cursorX = padX;
