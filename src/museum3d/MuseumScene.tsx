@@ -790,7 +790,6 @@ export function MuseumScene({
   const [onlineCount, setOnlineCount] = useState(1);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'reconnecting'>('connecting');
   const [wheelAvailability, setWheelAvailability] = useState(() => ({ ...visitorSync.wheelAvailability }));
-  const [showVisitors, setShowVisitors] = useState(false);
   const [waveNonce, setWaveNonce] = useState(0);
   const [nearbyVisitor, setNearbyVisitor] = useState<NearbyVisitorTarget | null>(null);
   const [incomingSocial, setIncomingSocial] = useState<SocialIncomingRequest | null>(null);
@@ -1697,30 +1696,6 @@ export function MuseumScene({
     }
   };
 
-  const meetVisitor = (id: string) => {
-    const visitor = visitorSync.remoteVisitors.get(id);
-    if (!visitor) {
-      showToast('This visitor has left the world.');
-      setShowVisitors(false);
-      return;
-    }
-    if (isInsideMuseumBuilding(visitor.x, visitor.z) && !gateOpen) {
-      showToast('Scan a valid ticket to enter the museum first.');
-      return;
-    }
-    const x = visitor.x + Math.sin(visitor.yaw) * 3;
-    const z = visitor.z + Math.cos(visitor.yaw) * 3;
-    visitorSync.cancelActiveSocial();
-    setIsDriving(false);
-    setTeleportTarget({
-      pos: [x, getGroundHeight(x, z), z],
-      yaw: visitor.yaw,
-      nonce: Date.now(),
-    });
-    setShowVisitors(false);
-    showToast(`Meeting ${visitor.displayName}`);
-  };
-
   const controlsActive = active && entryVeilCleared && !anyCampusModalOpen;
   const selfId = visitorProfile?.id ?? null;
   const remoteDriverPresent = Boolean(sharedVehicle.driverId && sharedVehicle.driverId !== selfId);
@@ -2119,38 +2094,6 @@ export function MuseumScene({
                 ? `Time Left · ${formatCountdown(remainingSeconds)}`
                 : 'Unlimited Access'}
             </p>
-          )}
-        </div>
-      )}
-
-      {controlsActive && !isDriving && (
-        <div className="hud-controls fixed left-4 top-[112px] z-30 max-w-[80vw] text-[#F5F1E8]">
-          <button
-            type="button"
-            aria-expanded={showVisitors}
-            onClick={() => setShowVisitors((open) => !open)}
-            className="border border-[#D4A373]/60 bg-[#12100E]/85 px-3 py-1.5 text-xs hover:bg-[#33291F]"
-          >
-            Visitors · {onlineCount}
-          </button>
-          {showVisitors && (
-            <div className="mt-1 min-w-44 border border-[#D4A373]/50 bg-[#12100E]/95 p-2 text-xs">
-              <p className="mb-2 text-[#E6BA8A]">In this world</p>
-              <p className="py-1">You · {visitorProfile?.displayName}</p>
-              {Array.from(visitorSync.remoteVisitors.values()).map((visitor) => (
-                <div key={visitor.id} className="flex items-center justify-between gap-4 py-1">
-                  <span>{visitor.displayName}</span>
-                  <button
-                    type="button"
-                    onClick={() => meetVisitor(visitor.id)}
-                    className="border border-[#D4A373]/60 px-2 py-1 hover:bg-[#33291F]"
-                  >
-                    Meet
-                  </button>
-                </div>
-              ))}
-              {onlineCount <= 1 && <p className="mt-1 text-[#E2DACD]">No other visitors connected.</p>}
-            </div>
           )}
         </div>
       )}
