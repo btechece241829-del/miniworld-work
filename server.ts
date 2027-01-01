@@ -110,6 +110,19 @@ function releaseWheelReservation(visitorId: string): boolean {
   return released;
 }
 
+function wheelStatePayload() {
+  const playerCabins = FERRIS_WHEEL.cabins - WHEEL_NPC_CABINS.length;
+  const total = playerCabins * WHEEL_SEAT_COUNT;
+  const occupied = occupiedWheelSeats.size;
+  return {
+    type: 'wheel:state' as const,
+    occupied,
+    total,
+    available: Math.max(0, total - occupied),
+    cabins: playerCabins,
+  };
+}
+
 function releaseSeatReservation(visitorId: string): boolean {
   let released = false;
   for (const [seatId, vId] of occupiedSeats.entries()) {
@@ -467,7 +480,7 @@ function removeVisitor(visitorId: string) {
   }
   clearPendingRequestsForVisitor(visitorId, 'Visitor disconnected.');
   releaseSeatReservation(visitorId);
-  releaseWheelReservation(visitorId);
+  const wheelChanged = releaseWheelReservation(visitorId);
   const existed = visitors.delete(visitorId);
   socketsByVisitor.delete(visitorId);
   const vehChanged = releaseVehicleSeat(visitorId);
@@ -482,6 +495,9 @@ function removeVisitor(visitorId: string) {
   }
   if (vehChanged) {
     broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
+  }
+  if (wheelChanged) {
+    broadcastJson(wheelStatePayload());
   }
   if (djState.controllerId === visitorId) {
     djState.controllerId = null;
@@ -703,6 +719,24 @@ async function startServer() {
       source,
       unlocked: token !== null,
     });
+  });
+
+  app.get('/api/admin/overview', requireAdminAuth, async (_req, res) => {
+    try {
+      const [songs, builtins] = await Promise.all([listSongs(), listBuiltinSongs()]);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        uptimeSeconds: Math.round(process.uptime()),
+        visitors: visitors.size,
+        memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+        music: { uploaded: songs.length, builtins: builtins.length },
+        wheel: wheelStatePayload(),
+        node: process.version,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Could not read server overview.' });
+    }
   });
 
   app.post('/api/admin/setup', jsonParser, (req, res) => {
@@ -1093,6 +1127,7 @@ async function startServer() {
             occupiedSeats: Array.from(occupiedSeats.entries()),
             dj: djState,
             luckyShared: { controllerId: luckyControllerId, state: sharedLucky },
+            wheel: wheelStatePayload(),
           })
         );
 
@@ -1547,6 +1582,7 @@ async function startServer() {
         self.animState = 'sit';
         self.updatedAt = now;
         ws.send(JSON.stringify({ type: 'wheel:entered', cabin, seat }));
+        broadcastJson(wheelStatePayload());
         return;
       }
 
@@ -1556,6 +1592,7 @@ async function startServer() {
           self.animState = 'idle';
           self.updatedAt = now;
           ws.send(JSON.stringify({ type: 'wheel:exited' }));
+          broadcastJson(wheelStatePayload());
         }
         return;
       }

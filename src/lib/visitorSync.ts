@@ -45,6 +45,7 @@ export type VisitorSyncEvent =
   | { type: 'wheel:entered'; ride: WheelRideSeat }
   | { type: 'wheel:denied'; reason: string }
   | { type: 'wheel:exited' }
+  | { type: 'wheel:state'; occupied: number; available: number; total: number; cabins: number }
   | { type: 'visitor:wave'; id: string; waveNonce: number; targetId?: string | null; fromName?: string }
   | { type: 'lucky:action'; id: string; action: 'pet' | 'bark' | 'jump'; petNonce: number; barkNonce: number }
   | { type: 'gallery:sync'; reason: string; artworkId?: string; gallery: MuseumState }
@@ -120,6 +121,7 @@ class VisitorSyncClient {
   public luckyControllerId: string | null = null;
   public sharedLucky: LuckyState | null = null;
   public wheelRide: WheelRideSeat | null = null;
+  public wheelAvailability = { occupied: 0, available: 20, total: 20, cabins: 10 };
 
   private applySharedLucky(controllerId: string | null, state: LuckyState | null, action?: 'follow' | 'sit' | 'come' | 'pet') {
     this.luckyControllerId = controllerId;
@@ -309,6 +311,16 @@ class VisitorSyncClient {
         this.occupiedSeats.clear();
         this.incomingRequest = null;
         this.outgoingRequest = null;
+        if (msg.wheel && typeof msg.wheel === 'object') {
+          const wheel = msg.wheel as Record<string, unknown>;
+          this.wheelAvailability = {
+            occupied: typeof wheel.occupied === 'number' ? wheel.occupied : 0,
+            available: typeof wheel.available === 'number' ? wheel.available : 20,
+            total: typeof wheel.total === 'number' ? wheel.total : 20,
+            cabins: typeof wheel.cabins === 'number' ? wheel.cabins : 10,
+          };
+          this.emit({ type: 'wheel:state', ...this.wheelAvailability });
+        }
         const list = Array.isArray(msg.visitors) ? (msg.visitors as RemoteVisitorState[]) : [];
         for (const v of list) {
           if (v && v.id && v.id !== this.profile?.id) {
@@ -440,6 +452,17 @@ class VisitorSyncClient {
           this.wheelRide = { cabin, seat };
           this.emit({ type: 'wheel:entered', ride: this.wheelRide });
         }
+        return;
+      }
+
+      if (type === 'wheel:state') {
+        this.wheelAvailability = {
+          occupied: typeof msg.occupied === 'number' ? msg.occupied : this.wheelAvailability.occupied,
+          available: typeof msg.available === 'number' ? msg.available : this.wheelAvailability.available,
+          total: typeof msg.total === 'number' ? msg.total : this.wheelAvailability.total,
+          cabins: typeof msg.cabins === 'number' ? msg.cabins : this.wheelAvailability.cabins,
+        };
+        this.emit({ type: 'wheel:state', ...this.wheelAvailability });
         return;
       }
 

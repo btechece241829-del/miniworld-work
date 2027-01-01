@@ -23,6 +23,15 @@ Run the Node application as a persistent service. Apache can sit in front of it 
 
 The application writes uploaded photos and gallery data under storage. Keep this folder persistent across releases and ensure the application process can write to it.
 
+For Apache, copy `apache/miniworld.conf.example` into the Apache sites configuration,
+enable `mod_proxy`, `mod_proxy_http`, and `mod_proxy_wstunnel`, then point the
+virtual host at the Node process on port 3191. The `/ws/` rule must remain before
+the normal `/` proxy rule so multiplayer connections work.
+
+Create a recoverable storage backup at any time with `npm run backup`. Set
+`MINIWORLD_BACKUP_DIR` to choose a separate backup location. Backups contain the
+persistent gallery, admin state, and music library; keep them outside the Git repository.
+
 ## Verification
 
 The TypeScript check and Vite production build passed locally. The production server returned HTTP 200 for the homepage, a built JavaScript asset, /api/health and /api/gallery. A local WebSocket connection opened successfully.

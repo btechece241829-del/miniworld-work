@@ -9,10 +9,14 @@ const appearance = { gender: 'male', presetId: 'm_marcus', hairId: 'm_swept', ha
 function connect(id) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
+    let initMessage = null;
     ws.once('error', reject);
     ws.on('message', (raw) => {
       const msg = JSON.parse(String(raw));
-      if (msg.type === 'init') resolve(ws);
+      if (msg.type === 'init') {
+        initMessage = msg;
+        resolve({ ws, init: initMessage });
+      }
     });
     ws.once('open', () => ws.send(JSON.stringify({
       type: 'join', id, displayName: id, appearance,
@@ -43,7 +47,10 @@ async function nextPlatformCabin() {
   return cabin;
 }
 
-const solo = await connect('wheel-test-solo');
+const soloConnection = await connect('wheel-test-solo');
+const solo = soloConnection.ws;
+assert.equal(soloConnection.init.wheel.total, 20, 'Wheel should expose 20 player seats');
+assert.equal(soloConnection.init.wheel.available, 20, 'Wheel should start with all player seats available');
 const soloCabin = await nextPlatformCabin();
 solo.send(JSON.stringify({ type: 'wheel:enter', cabin: soloCabin }));
 const soloEntered = await waitFor(solo, 'wheel:entered');
@@ -53,7 +60,9 @@ solo.send(JSON.stringify({ type: 'wheel:exit' }));
 await waitFor(solo, 'wheel:exited');
 solo.close();
 
-const [a, b] = await Promise.all([connect('wheel-test-a'), connect('wheel-test-b')]);
+const [aConnection, bConnection] = await Promise.all([connect('wheel-test-a'), connect('wheel-test-b')]);
+const a = aConnection.ws;
+const b = bConnection.ws;
 const cabin = await nextPlatformCabin();
 a.send(JSON.stringify({ type: 'wheel:enter', cabin }));
 b.send(JSON.stringify({ type: 'wheel:enter', cabin }));

@@ -49,6 +49,14 @@ wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(1600, 40);
 try {
   await start();
   const token = await login();
+  const overview = await fetch(base + '/api/admin/overview', {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  assert.equal(overview.status, 200);
+  const overviewData = await overview.json();
+  assert.equal(overviewData.ok, true);
+  assert.equal(typeof overviewData.uptimeSeconds, 'number');
+  assert.equal(typeof overviewData.wheel.available, 'number');
   const initial = await (await fetch(base + '/api/music')).json();
   assert.equal(initial.builtins.length, 5);
   const removeBuiltin = await fetch(base + '/api/music/' + initial.builtins[0].id, {

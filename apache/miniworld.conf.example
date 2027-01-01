@@ -1,0 +1,18 @@
+# Enable once in Apache: proxy, proxy_http and proxy_wstunnel.
+# Keep the Node process running on localhost:3191 (or change the port below).
+
+<VirtualHost *:80>
+    ServerName miniworld.local
+    ProxyPreserveHost On
+    ProxyRequests Off
+
+    # WebSocket traffic must be forwarded before the normal HTTP proxy rule.
+    ProxyPass        /ws/  ws://127.0.0.1:3191/ws/  retry=0 timeout=60
+    ProxyPassReverse /ws/  ws://127.0.0.1:3191/ws/
+
+    ProxyPass        /     http://127.0.0.1:3191/ connectiontimeout=5 timeout=60
+    ProxyPassReverse /     http://127.0.0.1:3191/
+
+    ErrorLog  ${APACHE_LOG_DIR}/miniworld-error.log
+    CustomLog ${APACHE_LOG_DIR}/miniworld-access.log combined
+</VirtualHost>

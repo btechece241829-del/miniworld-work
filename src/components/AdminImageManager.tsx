@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { AdminMusicManager } from './AdminMusicManager';
+import { AdminSystemPanel } from './AdminSystemPanel';
 import { Check, ImagePlus, Lock, ShieldCheck, Trash2, Unlock, Upload, X } from 'lucide-react';
 import { Artwork, FrameStyle, MatStyle, MuseumRoom, MuseumState } from '../types/museum';
 import {
@@ -41,7 +42,7 @@ export function AdminImageManager({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [replacingId, setReplacingId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'manage' | 'upload' | 'music'>('manage');
+  const [tab, setTab] = useState<'manage' | 'upload' | 'music' | 'system'>('manage');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{
     current: number;
@@ -268,7 +269,7 @@ export function AdminImageManager({
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-6 border-b border-[#1C1917]/10 px-6 text-sm dark:border-[#F5F1E8]/10">
+        <div className="flex gap-6 overflow-x-auto border-b border-[#1C1917]/10 px-6 text-sm dark:border-[#F5F1E8]/10">
           <button
             type="button"
             onClick={() => setTab('manage')}
@@ -294,6 +295,10 @@ export function AdminImageManager({
           <button type="button" onClick={() => setTab('music')}
             className={`border-b-2 py-3 font-medium ${tab === 'music' ? 'border-[#78350F] dark:border-[#D4A373]' : 'border-transparent'}`}>
             Music library
+          </button>
+          <button type="button" onClick={() => setTab('system')}
+            className={`border-b-2 py-3 font-medium ${tab === 'system' ? 'border-[#78350F] dark:border-[#D4A373]' : 'border-transparent'}`}>
+            System status
           </button>
         </div>
 
@@ -499,7 +504,7 @@ export function AdminImageManager({
             </p>
           )}
 
-          {tab === 'music' ? <AdminMusicManager unlocked={adminUnlocked} /> : tab === 'upload' ? (
+          {tab === 'music' ? <AdminMusicManager unlocked={adminUnlocked} /> : tab === 'system' ? <AdminSystemPanel unlocked={adminUnlocked} /> : tab === 'upload' ? (
             !adminUnlocked ? (
               <div className="flex flex-col items-center justify-center border border-[#1C1917]/15 bg-[#F2EEE6]/70 px-6 py-16 text-center dark:border-[#F5F1E8]/15 dark:bg-[#141311]">
                 <Lock className="h-7 w-7 text-[#78350F] dark:text-[#D4A373]" aria-hidden="true" />

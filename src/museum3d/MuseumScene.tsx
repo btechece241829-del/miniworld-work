@@ -775,6 +775,8 @@ export function MuseumScene({
   const [vehicleRole, setVehicleRole] = useState<VehicleSeatRole>('none');
   const [sharedVehicle, setSharedVehicle] = useState<SharedVehicleState>(() => ({ ...visitorSync.vehicleState }));
   const [onlineCount, setOnlineCount] = useState(1);
+  const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'reconnecting'>('connecting');
+  const [wheelAvailability, setWheelAvailability] = useState(() => ({ ...visitorSync.wheelAvailability }));
   const [showVisitors, setShowVisitors] = useState(false);
   const [waveNonce, setWaveNonce] = useState(0);
   const [nearbyVisitor, setNearbyVisitor] = useState<NearbyVisitorTarget | null>(null);
@@ -1059,15 +1061,12 @@ export function MuseumScene({
   // Connect real-time multi-visitor WebSocket session once visitor completes Character Selection
   useEffect(() => {
     if (!visitorProfile) return;
-    visitorSync.connect(visitorProfile, {
-      x: playerPosRef.current.x,
-      y: 0,
-      z: playerPosRef.current.z,
-      yaw: playerPosRef.current.yaw,
-    });
+    setConnectionStatus(visitorSync.isConnected ? 'connected' : 'connecting');
     const unsub = visitorSync.subscribe((ev) => {
       if (ev.type === 'count') {
         setOnlineCount(ev.count);
+      } else if (ev.type === 'connected') {
+        setConnectionStatus('connected');
       } else if (ev.type === 'lucky:shared') {
         setLuckyControllerId(ev.controllerId);
         if (ev.state) setLuckyMode(ev.state.mode);
@@ -1076,6 +1075,7 @@ export function MuseumScene({
           if (ev.action === 'pet') setLuckyPetNonce((n) => n + 1);
         }
       } else if (ev.type === 'disconnected') {
+        setConnectionStatus('reconnecting');
         setOnlineCount(1);
         setLuckyControllerId(null);
         setIncomingSocial(null);
@@ -1105,6 +1105,8 @@ export function MuseumScene({
         setWheelRide(ev.ride);
         setWheelPass(false);
         showToast(`Cabin ${ev.ride.cabin + 1} · Seat ${ev.ride.seat + 1} of 2 allocated. Enjoy the ride!`);
+      } else if (ev.type === 'wheel:state') {
+        setWheelAvailability({ occupied: ev.occupied, available: ev.available, total: ev.total, cabins: ev.cabins });
       } else if (ev.type === 'wheel:denied') {
         wheelBoardPendingRef.current = false;
         showToast(ev.reason);
@@ -1161,6 +1163,15 @@ export function MuseumScene({
       } else if (ev.type === 'dj:denied') {
         showToast(ev.reason);
       }
+    });
+    // Subscribe before connect: an already-open gallery socket emits `connected`
+    // synchronously when the visitor joins, so attaching afterwards can leave the
+    // status plaque stuck on CONNECTING even though multiplayer is healthy.
+    visitorSync.connect(visitorProfile, {
+      x: playerPosRef.current.x,
+      y: 0,
+      z: playerPosRef.current.z,
+      yaw: playerPosRef.current.yaw,
     });
     return () => {
       unsub();
@@ -2049,6 +2060,7 @@ export function MuseumScene({
             {campusZone ? campusZone.code : currentRoom.code}
             {visitorProfile ? ` · ${visitorProfile.displayName}` : ''}
             {onlineCount > 1 ? ` · ${onlineCount} visitors` : ''}
+            {` · ${connectionStatus === 'connected' ? 'online' : connectionStatus === 'connecting' ? 'connecting' : 'reconnecting'}`}
           </p>
           <p className="font-serif text-lg leading-tight truncate">
             {campusZone ? campusZone.title : currentRoom.title}
@@ -2352,6 +2364,11 @@ export function MuseumScene({
                               : 'Security Gate'}
                       </p>
                       <p className="font-serif text-base leading-tight whitespace-nowrap truncate">{nearbyCampus.label}</p>
+                      {nearbyCampus.kind === 'ferris_wheel' && (
+                        <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#E6BA8A]">
+                          {wheelAvailability.available}/{wheelAvailability.total} seats available
+                        </p>
+                      )}
                     </div>
                     <button
                       type="button"
