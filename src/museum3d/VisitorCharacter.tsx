@@ -611,6 +611,22 @@ export function VisitorCharacter({
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
+    let lastTapAt = 0;
+
+    const requestPointerLock = () => {
+      if (!enabledRef.current || !pointerLockEnabledRef.current) return;
+      if (document.pointerLockElement === dom || typeof dom.requestPointerLock !== 'function') return;
+      try {
+        const maybePromise = dom.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {
+            // Drag-look remains available when a browser blocks pointer lock.
+          });
+        }
+      } catch {
+        // Drag-look remains available when a browser blocks pointer lock.
+      }
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -688,6 +704,9 @@ export function VisitorCharacter({
 
     const onPointerDown = (e: PointerEvent) => {
       if (!enabledRef.current) return;
+      const now = performance.now();
+      if (e.detail >= 2 || now - lastTapAt < 320) requestPointerLock();
+      lastTapAt = now;
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -736,19 +755,7 @@ export function VisitorCharacter({
     };
 
     const onDoubleClick = () => {
-      if (!enabledRef.current || !pointerLockEnabledRef.current) return;
-      if (document.pointerLockElement !== dom && typeof dom.requestPointerLock === 'function') {
-        try {
-          const maybePromise = dom.requestPointerLock() as unknown as Promise<void> | undefined;
-          if (maybePromise && typeof maybePromise.catch === 'function') {
-            maybePromise.catch(() => {
-              // Pointer lock may be blocked in embedded previews; drag-look remains active
-            });
-          }
-        } catch {
-          // Safe fallback: drag-look remains active
-        }
-      }
+      requestPointerLock();
     };
 
     const onBlur = () => {
