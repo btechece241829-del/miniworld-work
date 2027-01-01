@@ -12,7 +12,6 @@ import {
 } from './LuxuryCarModel';
 import {
   AVENUE_CURVE,
-  BOLLARD_PLACEMENTS,
   CROSSWALKS,
   DRAIN_GRATES,
   GATE_Z,
@@ -385,14 +384,12 @@ function buildRoadRibbonGeometry(
 
 
 /**
- * Instanced architectural boulevard streetlights & low pedestrian walkway bollards.
+ * Instanced architectural boulevard streetlights.
  */
 function CampusLightingFixtures() {
   const poleRef = useRef<THREE.InstancedMesh>(null);
   const armRef = useRef<THREE.InstancedMesh>(null);
   const lampRef = useRef<THREE.InstancedMesh>(null);
-  const bollardBodyRef = useRef<THREE.InstancedMesh>(null);
-  const bollardGlowRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
@@ -421,23 +418,6 @@ function CampusLightingFixtures() {
       lampRef.current.instanceMatrix.needsUpdate = true;
       lampRef.current.computeBoundingSphere();
     }
-
-    if (bollardBodyRef.current && bollardGlowRef.current) {
-      BOLLARD_PLACEMENTS.forEach(([x, z], i) => {
-        dummy.position.set(x, 0.36, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        bollardBodyRef.current!.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(x, 0.64, z);
-        dummy.updateMatrix();
-        bollardGlowRef.current!.setMatrixAt(i, dummy.matrix);
-      });
-      bollardBodyRef.current.instanceMatrix.needsUpdate = true;
-      bollardBodyRef.current.computeBoundingSphere();
-      bollardGlowRef.current.instanceMatrix.needsUpdate = true;
-      bollardGlowRef.current.computeBoundingSphere();
-    }
   }, []);
 
   return (
@@ -453,15 +433,6 @@ function CampusLightingFixtures() {
       <instancedMesh ref={lampRef} args={[undefined, undefined, STREETLIGHT_PLACEMENTS.length]}>
         <boxGeometry args={[0.24, 0.04, 0.56]} />
         <meshStandardMaterial color="#FFF6E5" emissive="#FFD599" emissiveIntensity={1.65} toneMapped={false} />
-      </instancedMesh>
-
-      <instancedMesh ref={bollardBodyRef} args={[undefined, undefined, BOLLARD_PLACEMENTS.length]}>
-        <cylinderGeometry args={[0.075, 0.085, 0.72, 12]} />
-        <meshStandardMaterial color="#1A1918" roughness={0.44} metalness={0.78} />
-      </instancedMesh>
-      <instancedMesh ref={bollardGlowRef} args={[undefined, undefined, BOLLARD_PLACEMENTS.length]}>
-        <cylinderGeometry args={[0.072, 0.072, 0.09, 12]} />
-        <meshStandardMaterial color="#FFF3DC" emissive="#FFCD85" emissiveIntensity={1.45} toneMapped={false} />
       </instancedMesh>
 
       {/* Strategic warm evening accent pools (minimal GPU cost, rich atmosphere) */}
@@ -1352,6 +1323,7 @@ export const CampusEnvironment = memo(function CampusEnvironment({
             isPlaying={isPlayingDJ}
             controllerName={controllerName}
             onInteractBooth={onInteractBooth}
+            onSelectSeatSpot={onSelectSeatSpot}
             maxAnimRange={
               qualityTier === 'compatibility'
                 ? 24

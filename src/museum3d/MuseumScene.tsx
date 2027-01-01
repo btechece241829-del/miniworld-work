@@ -85,6 +85,10 @@ import { DayNightSystem, type DayNightMode } from './DayNightSystem';
 import { CampusVehicle } from './CampusVehicle';
 import { CampusSuperbike } from './CampusSuperbike';
 import {
+  bikeDismountWorldPosition,
+  type BikeRiderMotion,
+} from './superbikeRiderAttachments';
+import {
   createThirdPersonCameraRigState,
   ThirdPersonCameraController,
 } from './ThirdPersonCameraController';
@@ -1037,6 +1041,8 @@ export function MuseumScene({
   });
   const bikePosRef = useRef({ x: 12.5, z: 98.5, yaw: 0 });
   const bikeRiderSeatAnchorRef = useRef<THREE.Group>(null);
+  const bikeRiderAttachmentPointsRef = useRef<THREE.Group>(null);
+  const bikeRiderMotionRef = useRef<BikeRiderMotion>({ speed: 0, steering: 0, braking: false });
   const cameraRigRef = useRef(createThirdPersonCameraRigState());
   const vehicleSpeedRef = useRef(0);
   const vehicleDriftRef = useRef(0);
@@ -2006,6 +2012,8 @@ export function MuseumScene({
               onVehiclePosUpdate={handleBikePosUpdate}
               onTelemetryChange={setVehicleTelemetry}
               riderSeatAnchorRef={bikeRiderSeatAnchorRef}
+              riderAttachmentPointsRef={bikeRiderAttachmentPointsRef}
+              riderMotionRef={bikeRiderMotionRef}
             />
 
             {/* Real Connected Visitors in Shared Virtual Museum */}
@@ -2082,6 +2090,8 @@ export function MuseumScene({
               isDriving={isDriving}
               isBikeDriving={isDriving && activeVehicleKind === 'bike'}
               bikeSeatAnchorRef={bikeRiderSeatAnchorRef}
+              bikeRiderAttachmentPointsRef={bikeRiderAttachmentPointsRef}
+              bikeRiderMotionRef={bikeRiderMotionRef}
               vehicleRole={vehicleRole}
               remoteDriverPresent={remoteDriverPresent}
               remotePassengerPresent={remotePassengerPresent}
@@ -2637,11 +2647,18 @@ export function MuseumScene({
           <button
             type="button"
             onClick={() => {
-              const rx = Math.cos(vehiclePosRef.current.yaw);
-              const rz = -Math.sin(vehiclePosRef.current.yaw);
+              const isBike = activeVehicleKind === 'bike';
+              const vehicleTransform = isBike ? bikePosRef.current : vehiclePosRef.current;
               handleExitVehicle(
-                new THREE.Vector3(vehiclePosRef.current.x - rx * 1.95, 0, vehiclePosRef.current.z - rz * 1.95),
-                vehiclePosRef.current.yaw
+                isBike
+                  ? bikeDismountWorldPosition(vehicleTransform, -1)
+                  : new THREE.Vector3(
+                    vehicleTransform.x - Math.cos(vehicleTransform.yaw) * 1.95,
+                    0,
+                    vehicleTransform.z + Math.sin(vehicleTransform.yaw) * 1.95
+                  ),
+                vehicleTransform.yaw,
+                isBike ? vehicleTransform : undefined
               );
             }}
             className="h-8 bg-[#F5F1E8] px-3 text-xs font-medium text-[#141311] hover:bg-[#D4A373] whitespace-nowrap cursor-pointer [text-shadow:none]"

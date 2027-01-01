@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FESTIVAL_ORIGIN, FESTIVAL_STAGE, isFestivalGround } from '../types/festivalLayout';
+import { FESTIVAL_DJ_LOVESEAT, FESTIVAL_ORIGIN, FESTIVAL_STAGE, isFestivalGround } from '../types/festivalLayout';
 import { ColliderBox, SeatSpot, resolveCharacterCollisions } from './floorplan';
 import { isNearParkPath, PARK_BINS, PARK_SIGNS } from './parkLayout';
 import { isWheelClearArea, WHEEL_COLLIDERS } from './ferrisWheelLayout';
@@ -271,12 +271,19 @@ export const CAMPUS_STATIC_COLLIDERS: ColliderBox[] = [
   { minX: 8.95, maxX: 13.85, minZ: 25.65, maxZ: 27.95, maxY: 1.5 },
   // DJ booth, speaker stacks and the back of the stage screen.
   { minX: FESTIVAL_ORIGIN.x - 1.4, maxX: FESTIVAL_ORIGIN.x + 1.4, minZ: FESTIVAL_ORIGIN.z - 0.85, maxZ: FESTIVAL_ORIGIN.z + 0.25, maxY: 1.75 },
+  {
+    minX: FESTIVAL_DJ_LOVESEAT.x - 1.22,
+    maxX: FESTIVAL_DJ_LOVESEAT.x + 1.22,
+    minZ: FESTIVAL_DJ_LOVESEAT.z - 0.56,
+    maxZ: FESTIVAL_DJ_LOVESEAT.z + 0.56,
+    maxY: 1.25,
+  },
   { minX: FESTIVAL_STAGE.minX, maxX: FESTIVAL_STAGE.minX + 1.4, minZ: FESTIVAL_ORIGIN.z - 1.7, maxZ: FESTIVAL_ORIGIN.z - 0.3, maxY: 3.8 },
   { minX: FESTIVAL_STAGE.maxX - 1.4, maxX: FESTIVAL_STAGE.maxX, minZ: FESTIVAL_ORIGIN.z - 1.7, maxZ: FESTIVAL_ORIGIN.z - 0.3, maxY: 3.8 },
   { minX: FESTIVAL_ORIGIN.x - 4.8, maxX: FESTIVAL_ORIGIN.x + 4.8, minZ: FESTIVAL_STAGE.minZ, maxZ: FESTIVAL_ORIGIN.z - 2.85, maxY: 5.4 },
 ];
 
-// Vehicle-specific extra colliders (museum building shells & plaza bollards so cars stay strictly outside)
+// Vehicle-specific extra colliders keep cars outside the museum building shells.
 export const VEHICLE_EXTRA_COLLIDERS: ColliderBox[] = [
   // Exterior museum wing & atrium shells (keeps vehicles outside while letting walkers use real WALL_SEGMENTS & doors)
   { minX: -24.5, maxX: -10.5, minZ: -8.6, maxZ: 8.6, maxY: 6.4 },
@@ -285,10 +292,6 @@ export const VEHICLE_EXTRA_COLLIDERS: ColliderBox[] = [
   { minX: -11.2, maxX: -8.0, minZ: 2.2, maxZ: 9.4, maxY: 7.8 },
   { minX: 8.0, maxX: 11.2, minZ: 2.2, maxZ: 9.4, maxY: 7.8 },
   { minX: -9.0, maxX: 9.0, minZ: -9.5, maxZ: 10.6, maxY: 7.8 },
-  // Plaza bollard row separating pedestrian plaza from drop-off drive lane
-  { minX: -18.5, maxX: 18.5, minZ: 22.8, maxZ: 24.1, maxY: 1.0 },
-  // Ticket pavilion bollards
-  { minX: -7.8, maxX: -0.6, minZ: 88.6, maxZ: 89.2, maxY: 1.0 },
 ];
 
 // Outdoor Streetlights placed along the scenic avenue & parking lot
@@ -496,15 +499,6 @@ export const SHRUB_INSTANCES: TreeInstanceData[] = (() => {
   }
   return out;
 })();
-
-// Architectural pedestrian bollard lights along plaza and ticket walkway
-export const BOLLARD_PLACEMENTS: [number, number][] = [
-  [-6.8, 23.4], [-4.2, 23.4], [4.2, 23.4], [6.8, 23.4],
-  [-12.5, 23.4], [-15.5, 23.4], [12.5, 23.4], [15.5, 23.4],
-  [-3.8, 15.2], [3.8, 15.2], [-3.8, 19.2], [3.8, 19.2],
-  [-8.0, 88.8], [-5.5, 88.8], [-2.5, 88.8], [0.2, 88.8],
-  [2.4, 88.8],
-];
 
 /**
  * Returns the readable campus zone label & short subtitle for the top-left HUD plaque.

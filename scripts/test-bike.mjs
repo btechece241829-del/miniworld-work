@@ -2,9 +2,52 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+import * as THREE from 'three';
 import WebSocket from 'ws';
 const { DEFAULT_MALE_APPEARANCE } = await import('../src/types/visitor.ts?bike-test');
 const { stepSuperbikePhysics } = await import('../src/museum3d/superbikePhysics.ts?bike-test');
+const {
+  aimTwoBoneLimb,
+  bikeDismountWorldPosition,
+  bikeLocalPointToWorld,
+  SUPERBIKE_RIDER_POINTS,
+} = await import('../src/museum3d/superbikeRiderAttachments.ts?bike-test');
+
+const transformedSeat = bikeLocalPointToWorld(
+  { x: 12, z: 7, yaw: Math.PI / 2 },
+  SUPERBIKE_RIDER_POINTS.driverSeat
+);
+assert.ok(Math.abs(transformedSeat.x - 12.22) < 1e-8, 'seat anchor must rotate into bike world space');
+assert.ok(Math.abs(transformedSeat.z - 7) < 1e-8, 'seat anchor must preserve the world transform');
+const transformedExit = bikeDismountWorldPosition(
+  { x: 12, z: 7, yaw: Math.PI / 2 },
+  -1
+);
+assert.ok(Math.abs(transformedExit.x - 12) < 1e-8, 'bike exit must use the motorcycle transform');
+assert.ok(Math.abs(transformedExit.z - 8.35) < 1e-8, 'bike exit must be beside the motorcycle');
+
+const riderRoot = new THREE.Group();
+riderRoot.position.set(4, 2, -3);
+riderRoot.rotation.y = 0.6;
+const upperLimb = new THREE.Group();
+const lowerLimb = new THREE.Group();
+const wrist = new THREE.Group();
+const handTarget = new THREE.Group();
+lowerLimb.position.y = -0.285;
+wrist.position.y = -0.238;
+lowerLimb.add(wrist);
+upperLimb.add(lowerLimb);
+riderRoot.add(upperLimb, handTarget);
+handTarget.position.set(0.12, -0.2, -0.25);
+assert.ok(
+  aimTwoBoneLimb(upperLimb, lowerLimb, handTarget, 0.285, 0.238, 1),
+  'rider arm IK must solve a reachable handlebar target'
+);
+riderRoot.updateWorldMatrix(true, true);
+assert.ok(
+  wrist.getWorldPosition(new THREE.Vector3()).distanceTo(handTarget.getWorldPosition(new THREE.Vector3())) < 1e-5,
+  'rider wrist must reach its world-space handlebar anchor'
+);
 
 const idleControls = {
   accelerate: false,
@@ -82,7 +125,7 @@ const blocked = stepSuperbikePhysics(
 assert.equal(blocked.x, 0, 'collision must prevent tunnelling');
 assert.equal(blocked.wheelRotation, 0, 'blocked wheels must not rotate without movement');
 assert.ok(blocked.speed < 5 && blocked.brakeOn, 'collision must smoothly slow the bike');
-console.log('PASS: superbike acceleration, coast, reverse, emergency brake, boost, steering, and collision tests');
+console.log('PASS: rider anchors, limb IK, acceleration, coast, reverse, braking, boost, steering, and collision');
 
 const port = await new Promise((resolve, reject) => {
   const s = createServer(); s.once('error', reject); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });

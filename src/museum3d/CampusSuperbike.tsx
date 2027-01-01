@@ -8,6 +8,11 @@ import { VehicleTelemetry } from '../types/campus';
 import { VehicleSeatRole } from '../types/visitor';
 import { visitorSync } from '../lib/visitorSync';
 import {
+  bikeDismountWorldPosition,
+  SUPERBIKE_RIDER_POINTS,
+  type BikeRiderMotion,
+} from './superbikeRiderAttachments';
+import {
   CAMERA_WORLD_COLLIDERS,
   type ThirdPersonCameraRigState,
 } from './ThirdPersonCameraController';
@@ -25,6 +30,8 @@ interface Props {
   onVehiclePosUpdate: (x: number, z: number, yaw: number) => void;
   onTelemetryChange: (tel: VehicleTelemetry) => void;
   riderSeatAnchorRef: RefObject<THREE.Group | null>;
+  riderAttachmentPointsRef: RefObject<THREE.Group | null>;
+  riderMotionRef: React.MutableRefObject<BikeRiderMotion>;
   resetNonce?: number;
 }
 
@@ -79,9 +86,12 @@ export function CampusSuperbike({
   onVehiclePosUpdate,
   onTelemetryChange,
   riderSeatAnchorRef,
+  riderAttachmentPointsRef,
+  riderMotionRef,
   resetNonce = 0,
 }: Props) {
   const rootRef = useRef<THREE.Group>(null);
+  const handTargetsRef = useRef<THREE.Group>(null);
   const positionRef = useRef(new THREE.Vector3(SPAWN.x, 0, SPAWN.z));
   const yawRef = useRef(SPAWN.yaw);
   const speedRef = useRef(0);
@@ -142,14 +152,8 @@ export function CampusSuperbike({
         });
         if (vehicleRole === 'driver') parkedWorldTransformRef.current = bikeTransform;
         const side = vehicleRole === 'passenger' ? 1 : -1;
-        const rightX = Math.cos(bikeTransform.yaw);
-        const rightZ = -Math.sin(bikeTransform.yaw);
         onExitVehicle(
-          new THREE.Vector3(
-            bikeTransform.x + side * rightX * 1.35,
-            0,
-            bikeTransform.z + side * rightZ * 1.35
-          ),
+          bikeDismountWorldPosition(bikeTransform, side),
           bikeTransform.yaw,
           vehicleRole === 'driver' ? bikeTransform : undefined
         );
@@ -285,6 +289,10 @@ export function CampusSuperbike({
       rootRef.current.rotation.y = yawRef.current;
       rootRef.current.updateMatrixWorld(true);
     }
+    if (handTargetsRef.current) handTargetsRef.current.rotation.y = steeringRef.current;
+    riderMotionRef.current.speed = speedRef.current;
+    riderMotionRef.current.steering = steeringRef.current;
+    riderMotionRef.current.braking = brakeOnRef.current;
     onVehiclePosUpdate(positionRef.current.x, positionRef.current.z, yawRef.current);
 
     if (isDriving && state.clock.elapsedTime - lastTelemetryRef.current > 0.12) {
@@ -330,11 +338,25 @@ export function CampusSuperbike({
   return (
     <group ref={rootRef} position={[SPAWN.x, 0, SPAWN.z]}>
       <PanigaleSuperbikeModel motion={motion} />
-      <group
-        ref={riderSeatAnchorRef}
-        name="riderSeatAnchor"
-        position={[0, 0.87, vehicleRole === 'passenger' ? 0.48 : 0.22]}
-      />
+      <group ref={riderAttachmentPointsRef} name="riderAttachmentPoints">
+        <group
+          ref={riderSeatAnchorRef}
+          name="riderSeatAnchor"
+          position={vehicleRole === 'passenger' ? SUPERBIKE_RIDER_POINTS.passengerSeat : SUPERBIKE_RIDER_POINTS.driverSeat}
+        >
+          <group name="riderHipAnchor" position={SUPERBIKE_RIDER_POINTS.hipFromSeat} />
+        </group>
+        <group
+          ref={handTargetsRef}
+          name="riderHandlebarTargets"
+          position={SUPERBIKE_RIDER_POINTS.handlebar}
+        >
+          <group name="leftHandAnchor" position={SUPERBIKE_RIDER_POINTS.leftGrip} />
+          <group name="rightHandAnchor" position={SUPERBIKE_RIDER_POINTS.rightGrip} />
+        </group>
+        <group name="leftFootAnchor" position={SUPERBIKE_RIDER_POINTS.leftFootAnchor} />
+        <group name="rightFootAnchor" position={SUPERBIKE_RIDER_POINTS.rightFootAnchor} />
+      </group>
     </group>
   );
 }

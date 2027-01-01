@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { visitorSync } from '../lib/visitorSync';
 import { spatialAudio } from '../lib/spatialAudio';
+import { resolveAppearanceParts } from '../types/visitor';
 import type { LuckyAnimState, RemoteVisitorState } from '../types/visitor';
 import { getGroundHeight } from './floorplan';
 import { createContactShadowMap } from './textures';
@@ -16,12 +17,19 @@ import {
 } from './LuckyPuppyMesh';
 import {
   AVATAR_ANKLE_TO_SOLE,
+  AVATAR_FOREARM_LEN,
   AVATAR_HEAD_OFFSET_Y,
   AVATAR_HIP_Y_REST,
   AVATAR_SHIN_LEN,
   AVATAR_THIGH_LEN,
+  AVATAR_UPPER_ARM_LEN,
   VisitorAvatarMesh,
 } from './VisitorAvatarMesh';
+import {
+  aimTwoBoneLimb,
+  bikeLocalPointToWorld,
+  SUPERBIKE_RIDER_POINTS,
+} from './superbikeRiderAttachments';
 
 interface RemoteVisitorsProps {
   vehiclePosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
@@ -235,6 +243,15 @@ function RemoteVisitorActor({
   showNameplate: boolean;
 }) {
   const rootRef = useRef<THREE.Group>(null);
+  const bikeHandTargetsRef = useRef<THREE.Group>(null);
+  const bikeLeftHandAnchorRef = useRef<THREE.Group>(null);
+  const bikeRightHandAnchorRef = useRef<THREE.Group>(null);
+  const bikeLeftFootAnchorRef = useRef<THREE.Group>(null);
+  const bikeRightFootAnchorRef = useRef<THREE.Group>(null);
+  const avatarHeightScale = useMemo(
+    () => resolveAppearanceParts(initial.appearance).preset.heightScale,
+    [initial.appearance]
+  );
   const pelvisRef = useRef<THREE.Group>(null);
   const spineRef = useRef<THREE.Group>(null);
   const neckRef = useRef<THREE.Group>(null);
@@ -333,6 +350,10 @@ function RemoteVisitorActor({
     }
 
     const inCar = remote.vehicleRole === 'driver' || remote.vehicleRole === 'passenger';
+    const onBike = inCar && (
+      visitorSync.bikeState.driverId === visitorId ||
+      visitorSync.bikeState.passengerId === visitorId
+    );
 
     // Check active authoritative paired social session (handshake, hug, kiss)
     const activeSocialSession =
@@ -347,14 +368,24 @@ function RemoteVisitorActor({
     }
 
     if (inCar) {
-      const onBike = visitorSync.bikeState.driverId === visitorId || visitorSync.bikeState.passengerId === visitorId;
       const vp = onBike && bikePosRef ? bikePosRef.current : vehiclePosRef.current;
-      const seatOffsetX = remote.vehicleRole === 'driver' ? -0.42 : 0.42;
-      const cosY = Math.cos(vp.yaw);
-      const sinY = Math.sin(vp.yaw);
-      const wx = vp.x + seatOffsetX * cosY + 0.14 * sinY;
-      const wz = vp.z - seatOffsetX * sinY + 0.14 * cosY;
-      smoothPosRef.current.set(wx, -0.02, wz);
+      if (onBike && bikePosRef) {
+        const seatPoint = remote.vehicleRole === 'driver'
+          ? SUPERBIKE_RIDER_POINTS.driverSeat
+          : SUPERBIKE_RIDER_POINTS.passengerSeat;
+        const seat = bikeLocalPointToWorld(vp, seatPoint);
+        smoothPosRef.current.set(seat.x, 0, seat.z);
+        if (bikeHandTargetsRef.current) {
+          bikeHandTargetsRef.current.rotation.y = visitorSync.bikeState.steer;
+        }
+      } else {
+        const seatOffsetX = remote.vehicleRole === 'driver' ? -0.42 : 0.42;
+        const cosY = Math.cos(vp.yaw);
+        const sinY = Math.sin(vp.yaw);
+        const wx = vp.x + seatOffsetX * cosY + 0.14 * sinY;
+        const wz = vp.z - seatOffsetX * sinY + 0.14 * cosY;
+        smoothPosRef.current.set(wx, -0.02, wz);
+      }
       smoothYawRef.current = vp.yaw;
       rootRef.current.position.copy(smoothPosRef.current);
       rootRef.current.rotation.y = smoothYawRef.current;
@@ -425,8 +456,8 @@ function RemoteVisitorActor({
     let pelvisRoll = Math.sin(t * 0.7) * 0.008;
 
     if (inCar) {
-      pelvisY = 0.44;
-      pelvisPitch = -0.08;
+      pelvisY = onBike ? 0.87 / avatarHeightScale : 0.44;
+      pelvisPitch = onBike ? 0 : -0.08;
     } else if (remote.animState === 'sit') {
       pelvisY = 0.52;
       pelvisPitch = -0.06;
@@ -452,15 +483,24 @@ function RemoteVisitorActor({
     let targetRHipZ = 0;
 
     if (isSeated) {
-      const seatHipY = inCar ? 0.44 : 0.52;
-      const hipX = inCar ? 1.38 : 1.48;
-      const { kneeX, ankleX } = solveSeatedLeg(seatHipY, hipX);
-      targetLHipX = hipX;
-      targetRHipX = hipX;
-      targetLKneeX = kneeX;
-      targetRKneeX = kneeX;
-      targetLAnkleX = ankleX;
-      targetRAnkleX = ankleX;
+      if (onBike) {
+        targetLHipX = 0.58;
+        targetRHipX = 0.58;
+        targetLKneeX = -1.82;
+        targetRKneeX = -1.82;
+        targetLAnkleX = 0.08;
+        targetRAnkleX = 0.08;
+      } else {
+        const seatHipY = inCar ? 0.44 : 0.52;
+        const hipX = inCar ? 1.38 : 1.48;
+        const { kneeX, ankleX } = solveSeatedLeg(seatHipY, hipX);
+        targetLHipX = hipX;
+        targetRHipX = hipX;
+        targetLKneeX = kneeX;
+        targetRKneeX = kneeX;
+        targetLAnkleX = ankleX;
+        targetRAnkleX = ankleX;
+      }
     } else if (danceW > 0.002) {
       targetLHipX = THREE.MathUtils.lerp(targetLHipX, 0.14 + Math.sin(t * 6.5) * 0.12, danceW);
       targetRHipX = THREE.MathUtils.lerp(targetRHipX, 0.14 - Math.sin(t * 6.5) * 0.12, danceW);
@@ -500,7 +540,10 @@ function RemoteVisitorActor({
     if (rightAnkleRef.current) rightAnkleRef.current.rotation.x = THREE.MathUtils.damp(rightAnkleRef.current.rotation.x, targetRAnkleX, 12, dt);
 
     // Spine
-    const baseSpinePitch = isSeated ? 0.06 : isRunning ? -0.13 : isMoving ? -0.045 : breathe * 0.01;
+    const bikeSpeedRatio = Math.min(1, Math.abs(visitorSync.bikeState.speed) / 16);
+    const baseSpinePitch = onBike
+      ? -0.72 - bikeSpeedRatio * 0.07
+      : isSeated ? 0.06 : isRunning ? -0.13 : isMoving ? -0.045 : breathe * 0.01;
     const baseSpineYaw = isMoving ? -Math.sin(p) * 0.06 : 0;
     let outSpinePitch = sw > 0.002 && activeSP ? THREE.MathUtils.lerp(baseSpinePitch, activeSP.spinePitch, sw) : baseSpinePitch;
     if (danceW > 0.002 && !isSeated) {
@@ -560,7 +603,12 @@ function RemoteVisitorActor({
     let rElbY = 0;
     let rElbZ = 0;
 
-    if (remote.vehicleRole === 'driver') {
+    if (onBike && remote.vehicleRole === 'driver') {
+      lArmX = 0.92;
+      lElbX = 0.4;
+      rArmX = 0.92;
+      rElbX = 0.4;
+    } else if (remote.vehicleRole === 'driver') {
       lArmX = 0.98;
       lElbX = 0.62;
       rArmX = 0.98;
@@ -702,6 +750,58 @@ function RemoteVisitorActor({
     if (satchelRef.current) {
       satchelRef.current.rotation.z = 0.12 + (isMoving ? Math.sin(p) * 0.06 : 0);
     }
+    if (onBike && remote.vehicleRole === 'driver' && rootRef.current) {
+      const bikeSteer = visitorSync.bikeState.steer;
+      const lean = bikeSteer * bikeSpeedRatio * 0.12;
+      if (pelvisRef.current) pelvisRef.current.rotation.z = lean * 0.35;
+      if (spineRef.current) spineRef.current.rotation.z = lean;
+      rootRef.current.updateWorldMatrix(true, true);
+      const blend = 1 - Math.exp(-18 * dt);
+      if (leftArmRef.current && leftForearmRef.current && bikeLeftHandAnchorRef.current) {
+        aimTwoBoneLimb(
+          leftArmRef.current,
+          leftForearmRef.current,
+          bikeLeftHandAnchorRef.current,
+          AVATAR_UPPER_ARM_LEN,
+          AVATAR_FOREARM_LEN,
+          -1,
+          blend
+        );
+      }
+      if (rightArmRef.current && rightForearmRef.current && bikeRightHandAnchorRef.current) {
+        aimTwoBoneLimb(
+          rightArmRef.current,
+          rightForearmRef.current,
+          bikeRightHandAnchorRef.current,
+          AVATAR_UPPER_ARM_LEN,
+          AVATAR_FOREARM_LEN,
+          1,
+          blend
+        );
+      }
+      if (leftHipRef.current && leftKneeRef.current && bikeLeftFootAnchorRef.current) {
+        aimTwoBoneLimb(
+          leftHipRef.current,
+          leftKneeRef.current,
+          bikeLeftFootAnchorRef.current,
+          AVATAR_THIGH_LEN,
+          AVATAR_SHIN_LEN,
+          -1,
+          blend
+        );
+      }
+      if (rightHipRef.current && rightKneeRef.current && bikeRightFootAnchorRef.current) {
+        aimTwoBoneLimb(
+          rightHipRef.current,
+          rightKneeRef.current,
+          bikeRightFootAnchorRef.current,
+          AVATAR_THIGH_LEN,
+          AVATAR_SHIN_LEN,
+          1,
+          blend
+        );
+      }
+    }
   });
 
   const hideInCarShadow = initial.vehicleRole === 'driver' || initial.vehicleRole === 'passenger';
@@ -748,6 +848,36 @@ function RemoteVisitorActor({
           satchelRef,
           scarfTailRef,
         }}
+      />
+      <group
+        ref={bikeHandTargetsRef}
+        name="remoteBikeHandTargets"
+        position={[
+          SUPERBIKE_RIDER_POINTS.handlebar[0] - SUPERBIKE_RIDER_POINTS.driverSeat[0],
+          SUPERBIKE_RIDER_POINTS.handlebar[1],
+          SUPERBIKE_RIDER_POINTS.handlebar[2] - SUPERBIKE_RIDER_POINTS.driverSeat[2],
+        ]}
+      >
+        <group ref={bikeLeftHandAnchorRef} name="remoteBikeLeftHandAnchor" position={SUPERBIKE_RIDER_POINTS.leftGrip} />
+        <group ref={bikeRightHandAnchorRef} name="remoteBikeRightHandAnchor" position={SUPERBIKE_RIDER_POINTS.rightGrip} />
+      </group>
+      <group
+        ref={bikeLeftFootAnchorRef}
+        name="remoteBikeLeftFootAnchor"
+        position={[
+          SUPERBIKE_RIDER_POINTS.leftFootAnchor[0],
+          SUPERBIKE_RIDER_POINTS.leftFootAnchor[1],
+          SUPERBIKE_RIDER_POINTS.leftFootAnchor[2] - SUPERBIKE_RIDER_POINTS.driverSeat[2],
+        ]}
+      />
+      <group
+        ref={bikeRightFootAnchorRef}
+        name="remoteBikeRightFootAnchor"
+        position={[
+          SUPERBIKE_RIDER_POINTS.rightFootAnchor[0],
+          SUPERBIKE_RIDER_POINTS.rightFootAnchor[1],
+          SUPERBIKE_RIDER_POINTS.rightFootAnchor[2] - SUPERBIKE_RIDER_POINTS.driverSeat[2],
+        ]}
       />
 
       {/* Crisp floating display name sprite (zero React portal root / zero DOM overhead) */}

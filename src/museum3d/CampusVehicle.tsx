@@ -604,7 +604,7 @@ export function CampusVehicle({
           : 0;
       driftIntensityRef.current = THREE.MathUtils.damp(driftIntensityRef.current, rawDrift, 10, dt);
 
-      // Smooth bounce-free collision against campus buildings, pools, bollards & parked cars
+      // Smooth bounce-free collision against campus buildings, pools & parked cars
       let collided = false;
       const carRadius = 1.65;
       for (let pass = 0; pass < 2; pass++) {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { SUPERBIKE_RIDER_POINTS } from './superbikeRiderAttachments';
 
 export interface SuperbikeMotion {
   steering: MutableRefObject<number>;
@@ -190,12 +191,124 @@ function RearDiscBrake() {
 }
 
 const fairingShape = new THREE.Shape();
-fairingShape.moveTo(0, 0.12);
-fairingShape.quadraticCurveTo(0.16, 0.21, 0.36, 0.18);
-fairingShape.quadraticCurveTo(0.68, 0.1, 0.92, -0.08);
-fairingShape.lineTo(0.82, -0.18);
-fairingShape.quadraticCurveTo(0.58, -0.14, 0.36, -0.08);
-fairingShape.quadraticCurveTo(0.15, -0.09, 0, 0.12);
+fairingShape.moveTo(0, -0.1);
+fairingShape.quadraticCurveTo(0.12, -0.02, 0.25, 0.1);
+fairingShape.quadraticCurveTo(0.48, 0.18, 0.7, 0.12);
+fairingShape.quadraticCurveTo(0.94, 0.07, 1.12, 0.13);
+fairingShape.lineTo(1.1, -0.045);
+fairingShape.quadraticCurveTo(0.94, -0.17, 0.76, -0.18);
+fairingShape.quadraticCurveTo(0.48, -0.14, 0.22, -0.1);
+fairingShape.quadraticCurveTo(0.08, -0.08, 0, -0.1);
+
+type BodySection = readonly [z: number, centerY: number, halfWidth: number, halfHeight: number];
+
+const tankSections: readonly BodySection[] = [
+  [-0.75, 0.81, 0.004, 0.004],
+  [-0.64, 0.84, 0.18, 0.1],
+  [-0.5, 0.89, 0.25, 0.18],
+  [-0.34, 0.91, 0.29, 0.21],
+  [-0.17, 0.89, 0.27, 0.19],
+  [-0.02, 0.85, 0.21, 0.12],
+  [0.08, 0.83, 0.004, 0.004],
+];
+
+function createTankPinstripe(offsetX: number) {
+  const points = tankSections.slice(1, -1).map(([z, centerY, halfWidth, halfHeight]) => {
+    const widthRatio = offsetX / halfWidth;
+    return new THREE.Vector3(
+      offsetX,
+      centerY + halfHeight * Math.sqrt(1 - widthRatio * widthRatio),
+      z
+    );
+  });
+  return new THREE.CatmullRomCurve3(points);
+}
+
+const tankPinstripes = [-0.075, 0.075].map(createTankPinstripe);
+
+const fairingSilverStripe = new THREE.Shape();
+fairingSilverStripe.moveTo(0.24, -0.075);
+fairingSilverStripe.lineTo(0.24, -0.045);
+fairingSilverStripe.lineTo(0.98, 0.065);
+fairingSilverStripe.lineTo(0.98, 0.035);
+fairingSilverStripe.closePath();
+
+const fairingCyanStripe = new THREE.Shape();
+fairingCyanStripe.moveTo(0.26, -0.01);
+fairingCyanStripe.lineTo(0.31, -0.01);
+fairingCyanStripe.lineTo(0.72, 0.09);
+fairingCyanStripe.lineTo(0.67, 0.09);
+fairingCyanStripe.closePath();
+
+function createBodyLoftGeometry(sections: readonly BodySection[]) {
+  const centerCurve = new THREE.CatmullRomCurve3(
+    sections.map(([z, centerY, halfWidth]) => new THREE.Vector3(z, centerY, halfWidth))
+  );
+  const heightCurve = new THREE.CatmullRomCurve3(
+    sections.map(([z, , , halfHeight]) => new THREE.Vector3(z, halfHeight, 0))
+  );
+  const longitudinalSegments = Math.max(32, sections.length * 8);
+  const radialSegments = 32;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let ring = 0; ring <= longitudinalSegments; ring += 1) {
+    const t = ring / longitudinalSegments;
+    const center = centerCurve.getPoint(t);
+    const halfHeight = Math.max(0.003, heightCurve.getPoint(t).y);
+    for (let radial = 0; radial <= radialSegments; radial += 1) {
+      const angle = (radial / radialSegments) * Math.PI * 2;
+      positions.push(
+        center.z * Math.cos(angle),
+        center.y + halfHeight * Math.sin(angle),
+        center.x
+      );
+    }
+  }
+
+  const ringStride = radialSegments + 1;
+  for (let ring = 0; ring < longitudinalSegments; ring += 1) {
+    for (let radial = 0; radial < radialSegments; radial += 1) {
+      const a = ring * ringStride + radial;
+      const b = a + ringStride;
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+const chassisRails = [-1, 1].flatMap((side) => [
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side * 0.13, 0.91, -0.52),
+    new THREE.Vector3(side * 0.16, 0.79, -0.3),
+    new THREE.Vector3(side * 0.17, 0.65, -0.08),
+    new THREE.Vector3(side * 0.17, 0.69, 0.22),
+    new THREE.Vector3(side * 0.14, 0.82, 0.5),
+  ]),
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side * 0.13, 0.49, -0.2),
+    new THREE.Vector3(side * 0.19, 0.4, -0.06),
+    new THREE.Vector3(side * 0.2, 0.42, 0.29),
+    new THREE.Vector3(side * 0.16, 0.54, 0.5),
+  ]),
+]);
+
+const engineCaseShape = new THREE.Shape();
+engineCaseShape.moveTo(0.06, 0.015);
+engineCaseShape.quadraticCurveTo(0.02, 0.08, 0.055, 0.15);
+engineCaseShape.lineTo(0.015, 0.23);
+engineCaseShape.quadraticCurveTo(0.06, 0.32, 0.15, 0.34);
+engineCaseShape.lineTo(0.3, 0.31);
+engineCaseShape.quadraticCurveTo(0.39, 0.26, 0.36, 0.16);
+engineCaseShape.lineTo(0.39, 0.08);
+engineCaseShape.quadraticCurveTo(0.32, 0.015, 0.24, 0.005);
+engineCaseShape.lineTo(0.06, 0.015);
 
 const chainCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(0.18, 0.54, -0.3),
@@ -299,9 +412,25 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
     []
   );
   const rearMudguardGeometry = useMemo(
-    () => createMudguardGeometry(0.435, 0.462, 0.112, 0.12, 1.42),
+    () => createMudguardGeometry(0.434, 0.461, 0.096, -1.18, 1.18),
     []
   );
+  const tankGeometry = useMemo(() => createBodyLoftGeometry(tankSections), []);
+  const tailGeometry = useMemo(() => createBodyLoftGeometry([
+    [0.2, 0.78, 0.004, 0.004],
+    [0.3, 0.77, 0.18, 0.065],
+    [0.48, 0.78, 0.19, 0.075],
+    [0.66, 0.78, 0.16, 0.08],
+    [0.82, 0.76, 0.12, 0.07],
+    [0.96, 0.73, 0.004, 0.004],
+  ]), []);
+  const seatGeometry = useMemo(() => createBodyLoftGeometry([
+    [0.06, 0.85, 0.004, 0.004],
+    [0.17, 0.85, 0.16, 0.024],
+    [0.36, 0.85, 0.18, 0.03],
+    [0.53, 0.845, 0.15, 0.027],
+    [0.64, 0.83, 0.004, 0.004],
+  ]), []);
   const frontSteerRef = useRef<THREE.Group>(null);
   const frontWheelRef = useRef<THREE.Group>(null);
   const rearWheelRef = useRef<THREE.Group>(null);
@@ -321,8 +450,11 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       textures.rubberRoughness.dispose();
       frontMudguardGeometry.dispose();
       rearMudguardGeometry.dispose();
+      tankGeometry.dispose();
+      tailGeometry.dispose();
+      seatGeometry.dispose();
     };
-  }, [frontMudguardGeometry, rearMudguardGeometry, textures]);
+  }, [frontMudguardGeometry, rearMudguardGeometry, seatGeometry, tailGeometry, tankGeometry, textures]);
 
   useFrame((_, dt) => {
     if (frontSteerRef.current) frontSteerRef.current.rotation.y = motion.steering.current;
@@ -337,7 +469,8 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
     if (crankRef.current && motion.engineOn.current) crankRef.current.rotation.z += dt * 12;
   });
 
-  const paint = '#c80727';
+  const paint = '#123f8c';
+  const paintAccent = '#1f59b5';
   return (
     <group>
       <group ref={frontSteerRef} position={[0, 0, -0.88]}>
@@ -381,7 +514,7 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
         {[-1, 1].map((side) => (
           <mesh key={side} position={[side * 0.19, 0.49, 0.02]} rotation={[0.06, 0, side * -0.08]} castShadow>
             <boxGeometry args={[0.11, 0.15, 0.12]} />
-            <meshStandardMaterial color="#cf1233" metalness={0.55} roughness={0.22} />
+            <meshStandardMaterial color={paintAccent} metalness={0.68} roughness={0.2} />
           </mesh>
         ))}
       </group>
@@ -405,16 +538,30 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       </group>
       <mesh position={[-0.28, 0.49, 0.82]} castShadow>
         <boxGeometry args={[0.11, 0.16, 0.12]} />
-        <meshStandardMaterial color="#cf1233" metalness={0.55} roughness={0.22} />
+        <meshStandardMaterial color={paintAccent} metalness={0.68} roughness={0.2} />
       </mesh>
 
-      <mesh position={[0, 0.61, -0.02]} castShadow>
-        <boxGeometry args={[0.34, 0.28, 1.18]} />
-        <meshStandardMaterial color="#171b22" metalness={0.82} roughness={0.24} />
-      </mesh>
-      <mesh position={[0, 0.48, -0.02]} castShadow>
-        <boxGeometry args={[0.48, 0.43, 0.48]} />
-        <meshStandardMaterial color="#2a3038" metalness={0.88} roughness={0.24} />
+      {chassisRails.map((curve, index) => (
+        <mesh key={index} castShadow>
+          <tubeGeometry args={[curve, 32, 0.024, 10, false]} />
+          <meshStandardMaterial color="#242a31" metalness={0.82} roughness={0.28} />
+        </mesh>
+      ))}
+      <mesh
+        name="v4EngineCase"
+        position={[-0.195, 0.31, -0.23]}
+        castShadow
+        receiveShadow
+      >
+        <extrudeGeometry args={[engineCaseShape, {
+          depth: 0.46,
+          bevelEnabled: true,
+          bevelSegments: 3,
+          steps: 1,
+          bevelSize: 0.018,
+          bevelThickness: 0.018,
+        }]} />
+        <meshStandardMaterial color="#333a42" metalness={0.84} roughness={0.27} />
       </mesh>
       <mesh ref={crankRef} position={[0, 0.58, -0.28]} castShadow>
         <cylinderGeometry args={[0.19, 0.19, 0.07, 32]} />
@@ -433,13 +580,12 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
         </mesh>
       ))}
 
-      <mesh position={[0, 0.79, -0.26]} scale={[0.82, 0.62, 1.05]} rotation={[0.08, 0, 0]} castShadow>
-        <sphereGeometry args={[0.36, 40, 28]} />
+      <mesh name="fuelTank" geometry={tankGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial color={paint} metalness={0.72} roughness={0.2} clearcoat={1} clearcoatRoughness={0.08} />
       </mesh>
       <mesh position={[0, 0.76, 0.34]} scale={[0.92, 0.42, 0.72]} rotation={[-0.06, 0, 0]} castShadow>
         <sphereGeometry args={[0.38, 36, 24]} />
-        <meshPhysicalMaterial color="#d20c2d" metalness={0.68} roughness={0.22} clearcoat={1} clearcoatRoughness={0.09} />
+        <meshPhysicalMaterial color={paintAccent} metalness={0.72} roughness={0.18} clearcoat={1} clearcoatRoughness={0.08} />
       </mesh>
       <mesh position={[0, 0.992, -0.26]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.064, 0.009, 10, 32]} />
@@ -452,34 +598,42 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
 
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * 0.25, 0.68, -0.54]} rotation={[0, side * Math.PI / 2, 0]} castShadow>
+          <mesh
+            name={side < 0 ? 'leftSideFairing' : 'rightSideFairing'}
+            position={[side * 0.25, 0.68, 0.26]}
+            rotation={[0, side * Math.PI / 2, 0]}
+            scale={[side, 1, 1]}
+            castShadow
+            receiveShadow
+          >
             <extrudeGeometry args={[fairingShape, { depth: 0.065, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.014, bevelThickness: 0.012 }]} />
             <meshPhysicalMaterial color={paint} side={THREE.DoubleSide} metalness={0.68} roughness={0.22} clearcoat={0.9} clearcoatRoughness={0.1} />
+            <mesh position={[0, 0, 0.079]} renderOrder={1}>
+              <shapeGeometry args={[fairingSilverStripe]} />
+              <meshStandardMaterial color="#e4f2ff" metalness={0.72} roughness={0.22} side={THREE.DoubleSide} />
+            </mesh>
+            <mesh position={[0, 0, 0.08]} renderOrder={2}>
+              <shapeGeometry args={[fairingCyanStripe]} />
+              <meshStandardMaterial color="#66e4ff" metalness={0.58} roughness={0.2} emissive="#0b3145" emissiveIntensity={0.2} side={THREE.DoubleSide} />
+            </mesh>
           </mesh>
           <mesh position={[side * 0.31, 0.62, -0.14]} scale={[0.025, 0.065, 0.16]}>
             <sphereGeometry args={[1, 20, 12]} />
             <meshStandardMaterial color="#090c11" roughness={0.3} metalness={0.68} />
           </mesh>
-          <mesh position={[side * 0.38, 0.82, -0.54]} scale={[0.38, 0.035, 0.15]} rotation={[0.08, side * 0.12, side * -0.08]} castShadow>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial map={textures.carbon} roughnessMap={textures.carbonRoughness} color="#62666b" roughness={0.42} metalness={0.38} />
-          </mesh>
-          <mesh position={[side * 0.33, 0.86, -0.55]} scale={[0.018, 0.11, 0.19]} rotation={[0.05, 0, side * -0.28]} castShadow>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshPhysicalMaterial color={paint} roughness={0.14} metalness={0.82} clearcoat={1} />
-          </mesh>
         </group>
       ))}
 
-      <mesh position={[0, 0.84, 0.22]} rotation={[-0.13, 0, 0]} scale={[0.42, 0.08, 0.48]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#090a0c" roughness={0.42} metalness={0.06} />
-      </mesh>
-      <mesh position={[0, 0.83, 0.55]} rotation={[-0.1, 0, 0]} scale={[0.42, 0.07, 0.28]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#111318" roughness={0.38} metalness={0.08} />
+      <mesh name="riderSeat" geometry={seatGeometry} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#111318" roughness={0.66} metalness={0.04} clearcoat={0.18} clearcoatRoughness={0.52} />
       </mesh>
 
+      {tankPinstripes.map((curve, index) => (
+        <mesh key={index} renderOrder={1}>
+          <tubeGeometry args={[curve, 48, 0.005, 6, false]} />
+          <meshStandardMaterial color="#e4f2ff" metalness={0.72} roughness={0.22} />
+        </mesh>
+      ))}
       <mesh position={[0, 0.86, -0.67]} scale={[0.78, 0.82, 0.68]} rotation={[0.18, 0, 0]} castShadow>
         <sphereGeometry args={[0.38, 40, 26]} />
         <meshPhysicalMaterial color={paint} metalness={0.7} roughness={0.2} clearcoat={1} clearcoatRoughness={0.08} />
@@ -503,7 +657,7 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       <spotLight ref={spotlightRef} position={[0, 0.96, -1.08]} color="#b9e4ff" intensity={0} angle={0.28} penumbra={0.55} distance={26} decay={2} />
       <group ref={spotlightTargetRef} position={[0, 0.33, -14]} />
 
-      <group ref={steeringControlsRef} position={[0, 1.02, -0.48]}>
+      <group ref={steeringControlsRef} position={SUPERBIKE_RIDER_POINTS.handlebar}>
         <mesh>
           <boxGeometry args={[0.48, 0.028, 0.032]} />
           <meshStandardMaterial color="#151921" roughness={0.18} metalness={0.92} />
@@ -534,8 +688,8 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
         </mesh>
       </group>
 
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 0.42, 0.49, 0.18]} scale={[0.12, 0.025, 0.24]}>
+      {[SUPERBIKE_RIDER_POINTS.leftFootrest, SUPERBIKE_RIDER_POINTS.rightFootrest].map((point) => (
+        <mesh key={point[0]} position={point} scale={[0.12, 0.025, 0.24]}>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="#7f8995" roughness={0.25} metalness={0.9} />
         </mesh>
@@ -556,10 +710,6 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       <mesh>
         <tubeGeometry args={[chainCurve, 64, 0.009, 8, false]} />
         <meshStandardMaterial color="#42484f" roughness={0.62} metalness={0.72} />
-      </mesh>
-      <mesh position={[0.23, 0.58, 0.34]} rotation={[0.46, 0, 0]}>
-        <cylinderGeometry args={[0.035, 0.035, 0.42, 16]} />
-        <meshStandardMaterial color="#262c33" roughness={0.22} metalness={0.88} />
       </mesh>
       <mesh castShadow>
         <tubeGeometry args={[shockCoil, 84, 0.006, 8, false]} />
@@ -588,17 +738,12 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
         <meshStandardMaterial color="#b2bbc5" roughness={0.22} metalness={0.92} />
       </mesh>
 
-      <mesh position={[0, 0.81, 0.63]} scale={[0.42, 0.16, 0.42]} rotation={[0.16, 0, 0]} castShadow>
-        <sphereGeometry args={[0.5, 32, 20]} />
-        <meshPhysicalMaterial color="#bf0925" metalness={0.68} roughness={0.22} clearcoat={1} />
+      <mesh name="rearTailFairing" geometry={tailGeometry} castShadow receiveShadow>
+        <meshPhysicalMaterial color={paint} metalness={0.72} roughness={0.18} clearcoat={1} clearcoatRoughness={0.08} />
       </mesh>
       <mesh position={[0, 0.91, 0.69]} scale={[0.23, 0.045, 0.035]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial ref={brakeMaterialRef} color="#ff1f38" emissive="#ff102d" emissiveIntensity={1.3} roughness={0.12} />
-      </mesh>
-      <mesh position={[0, 0.56, 0.78]} scale={[0.38, 0.035, 0.18]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial map={textures.carbon} roughnessMap={textures.carbonRoughness} color="#53575c" roughness={0.42} metalness={0.36} />
       </mesh>
     </group>
   );

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FESTIVAL_STAGE, FESTIVAL_DANCE_FLOOR } from '../types/festivalLayout';
+import { FESTIVAL_DJ_LOVESEAT, FESTIVAL_STAGE, FESTIVAL_DANCE_FLOOR } from '../types/festivalLayout';
 export { FESTIVAL_STAGE, FESTIVAL_DANCE_FLOOR } from '../types/festivalLayout';
 
 export interface WallSegment {
@@ -306,9 +306,23 @@ export const LOUNGE_CHAIR_PLACEMENTS: ChairPlacement[] = [
 
 export const BENCH_SEAT_HEIGHT = 0.44;
 
+export const FESTIVAL_DJ_SEAT_SPOTS: SeatSpot[] = [-0.5, 0.5].map((offsetX, index) => {
+  const x = FESTIVAL_DJ_LOVESEAT.x + offsetX;
+  const z = FESTIVAL_DJ_LOVESEAT.z;
+  return {
+    id: `dj-loveseat-${index === 0 ? 'left' : 'right'}`,
+    label: `DJ Loveseat ${index === 0 ? 'Left' : 'Right'} Seat`,
+    kind: 'chair',
+    roomId: 'campus-festival',
+    seatPos: [x, 0.51, z],
+    facingYaw: 0,
+    standExitPos: [x, 0, z - 1.15],
+  };
+});
+
 /**
  * Single source of truth for every sittable seat position in the museum.
- * Generated directly from BENCH_PLACEMENTS (both sides, 2 spots per side) and LOUNGE_CHAIR_PLACEMENTS.
+ * Generated directly from benches, lounge chairs, and the outdoor DJ seats.
  */
 export const SEAT_SPOTS: SeatSpot[] = [
   ...BENCH_PLACEMENTS.flatMap((b, bi): SeatSpot[] => {
@@ -350,6 +364,7 @@ export const SEAT_SPOTS: SeatSpot[] = [
       standExitPos: [c.x + fwdX * exitDist, 0, c.z + fwdZ * exitDist],
     };
   }),
+  ...FESTIVAL_DJ_SEAT_SPOTS,
 ];
 
 export const COLUMN_POSITIONS: [number, number][] = [

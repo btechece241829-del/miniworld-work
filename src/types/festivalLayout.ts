@@ -1,5 +1,9 @@
 // Shared placement for the outdoor stage, interaction, audio and clear ground.
 export const FESTIVAL_ORIGIN = { x: 44, z: 48 } as const;
+export const FESTIVAL_DJ_LOVESEAT = {
+  x: FESTIVAL_ORIGIN.x,
+  z: FESTIVAL_ORIGIN.z + 4.8,
+} as const;
 export const FESTIVAL_STAGE = {
   minX: FESTIVAL_ORIGIN.x - 5.4, maxX: FESTIVAL_ORIGIN.x + 5.4,
   minZ: FESTIVAL_ORIGIN.z - 3.6, maxZ: FESTIVAL_ORIGIN.z + 1.2, height: 0.6,

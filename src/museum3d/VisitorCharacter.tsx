@@ -35,8 +35,18 @@ import {
 } from '../types/visitor';
 import { visitorSync } from '../lib/visitorSync';
 import { createContactShadowMap } from './textures';
-import { AVATAR_HEAD_OFFSET_Y, VisitorAvatarMesh } from './VisitorAvatarMesh';
+import {
+  AVATAR_FOREARM_LEN,
+  AVATAR_HEAD_OFFSET_Y,
+  AVATAR_HIP_Y_REST,
+  AVATAR_SHIN_LEN,
+  AVATAR_SPINE_Y,
+  AVATAR_THIGH_LEN,
+  AVATAR_UPPER_ARM_LEN,
+  VisitorAvatarMesh,
+} from './VisitorAvatarMesh';
 import { evaluatePairedSocialPose, SocialJointPose } from './socialMotion';
+import { aimTwoBoneLimb, type BikeRiderMotion } from './superbikeRiderAttachments';
 import { SOCIAL_PROXIMITY_RADIUS, SocialPreferences } from '../types/social';
 import {
   cabinSeatPosition,
@@ -82,6 +92,8 @@ interface VisitorCharacterProps {
   isDriving?: boolean;
   isBikeDriving?: boolean;
   bikeSeatAnchorRef?: React.RefObject<THREE.Group | null>;
+  bikeRiderAttachmentPointsRef?: React.RefObject<THREE.Group | null>;
+  bikeRiderMotionRef?: React.MutableRefObject<BikeRiderMotion>;
   wheelRide?: WheelRideSeat | null;
   vehicleRole?: VehicleSeatRole;
   remoteDriverPresent?: boolean;
@@ -170,6 +182,8 @@ const _camForward = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _inputDir = new THREE.Vector3();
 const _idealCamPos = new THREE.Vector3();
+const _bikeHipWorld = new THREE.Vector3();
+const _bikeHipLocal = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
 function wrapAngle(a: number): number {
@@ -297,6 +311,8 @@ export function VisitorCharacter({
   isDancing = false,
   isBikeDriving = false,
   bikeSeatAnchorRef,
+  bikeRiderAttachmentPointsRef,
+  bikeRiderMotionRef,
   cameraRigRef,
 }: VisitorCharacterProps) {
   const { scene } = useThree();
@@ -382,6 +398,13 @@ export function VisitorCharacter({
   const sitStartYawRef = useRef(0);
   const seatBlendRef = useRef(0);    // 0 = standing pose, 1 = full seated pose
   const wasOnWheelRef = useRef(false);
+  const bikeRiderTargetsRef = useRef<{
+    hip: THREE.Group | null;
+    leftHand: THREE.Group | null;
+    rightHand: THREE.Group | null;
+    leftFoot: THREE.Group | null;
+    rightFoot: THREE.Group | null;
+  }>({ hip: null, leftHand: null, rightHand: null, leftFoot: null, rightFoot: null });
 
   const exhibitsRef = useRef(exhibits);
   exhibitsRef.current = exhibits;
@@ -404,6 +427,18 @@ export function VisitorCharacter({
     const character = rootRef.current;
     if (!character) return;
     const anchor = bikeSeatAnchorRef?.current;
+    const points = bikeRiderAttachmentPointsRef?.current;
+    const getGroup = (name: string) => {
+      const object = points?.getObjectByName(name);
+      return object instanceof THREE.Group ? object : null;
+    };
+    bikeRiderTargetsRef.current = {
+      hip: getGroup('riderHipAnchor'),
+      leftHand: getGroup('leftHandAnchor'),
+      rightHand: getGroup('rightHandAnchor'),
+      leftFoot: getGroup('leftFootAnchor'),
+      rightFoot: getGroup('rightFootAnchor'),
+    };
     if (isBikeDriving && anchor) {
       if (character.parent !== anchor) anchor.add(character);
       character.position.set(0, -0.87, 0);
@@ -415,7 +450,7 @@ export function VisitorCharacter({
     return () => {
       if (character.parent && character.parent !== scene) scene.attach(character);
     };
-  }, [bikeSeatAnchorRef, isBikeDriving, scene]);
+  }, [bikeRiderAttachmentPointsRef, bikeSeatAnchorRef, isBikeDriving, scene]);
   const remotePassengerPresentRef = useRef(remotePassengerPresent);
   remotePassengerPresentRef.current = remotePassengerPresent;
   const waveTimerRef = useRef(0);
@@ -552,7 +587,32 @@ export function VisitorCharacter({
     actualSpeedRef.current = 0;
     gaitWeightRef.current = 0;
     runBlendRef.current = 0;
+    seatBlendRef.current = 0;
     groundedRef.current = true;
+    pelvisRef.current?.position.set(0, AVATAR_HIP_Y_REST, 0);
+    pelvisRef.current?.rotation.set(0, 0, 0);
+    spineRef.current?.position.set(0, AVATAR_SPINE_Y, 0);
+    spineRef.current?.rotation.set(0, 0, 0);
+    neckRef.current?.rotation.set(0, 0, 0);
+    headRef.current?.rotation.set(0, 0, 0);
+    leftClavicleRef.current?.rotation.set(0, 0, 0);
+    rightClavicleRef.current?.rotation.set(0, 0, 0);
+    leftArmRef.current?.rotation.set(0, 0, 0);
+    rightArmRef.current?.rotation.set(0, 0, 0);
+    leftForearmRef.current?.rotation.set(0, 0, 0);
+    rightForearmRef.current?.rotation.set(0, 0, 0);
+    leftWristRef.current?.rotation.set(0, 0, 0);
+    rightWristRef.current?.rotation.set(0, 0, 0);
+    leftFingersRef.current?.rotation.set(0, 0, 0);
+    rightFingersRef.current?.rotation.set(0, 0, 0);
+    leftThumbRef.current?.rotation.set(0, 0, 0);
+    rightThumbRef.current?.rotation.set(0, 0, 0);
+    leftHipRef.current?.rotation.set(0, 0, 0);
+    rightHipRef.current?.rotation.set(0, 0, 0);
+    leftKneeRef.current?.rotation.set(0, 0, 0);
+    rightKneeRef.current?.rotation.set(0, 0, 0);
+    leftAnkleRef.current?.rotation.set(0, 0, 0);
+    rightAnkleRef.current?.rotation.set(0, 0, 0);
     if (rootRef.current) {
       rootRef.current.visible = true;
       rootRef.current.position.copy(posRef.current);
@@ -737,6 +797,7 @@ export function VisitorCharacter({
   }, [cameraRigRef, wheelRide]);
 
   useFrame((state, rawDelta) => {
+    const dt = Math.min(0.05, Math.max(0.001, rawDelta));
     // Pause foot locomotion & yield camera seamlessly while driving or riding as passenger
     if (isDrivingRef.current) {
       const bikeRider = isBikeDrivingRef.current;
@@ -754,30 +815,93 @@ export function VisitorCharacter({
           }
 
           const driverPose = vehicleRoleRef.current === 'driver';
-          pelvisRef.current?.position.set(0, 0.87, 0);
-          pelvisRef.current?.rotation.set(0, 0, 0);
+          const bikeMotion = bikeRiderMotionRef?.current;
+          const speedRatio = Math.min(1, Math.abs(bikeMotion?.speed ?? 0) / 16);
+          const bodyPitch = bikeMotion?.braking
+            ? -0.66
+            : -0.72 - speedRatio * 0.07;
+          const bodyRoll = (bikeMotion?.steering ?? 0) * speedRatio * 0.12;
+          const targets = bikeRiderTargetsRef.current;
+          if (pelvisRef.current?.parent && targets.hip) {
+            pelvisRef.current.parent.updateWorldMatrix(true, false);
+            targets.hip.updateWorldMatrix(true, false);
+            _bikeHipWorld.copy(targets.hip.getWorldPosition(_bikeHipWorld));
+            _bikeHipLocal.copy(pelvisRef.current.parent.worldToLocal(_bikeHipWorld));
+            pelvisRef.current.position.copy(_bikeHipLocal);
+          } else {
+            pelvisRef.current?.position.set(0, 0.87, 0);
+          }
+          pelvisRef.current?.rotation.set(0, 0, bodyRoll * 0.35);
           spineRef.current?.position.set(0, 0.06, 0);
-          spineRef.current?.rotation.set(-0.14, 0, 0);
-          neckRef.current?.rotation.set(-0.025, 0, 0);
+          spineRef.current?.rotation.set(bodyPitch, 0, bodyRoll);
+          neckRef.current?.rotation.set(0.16, 0, -bodyRoll * 0.25);
           headRef.current?.rotation.set(0, 0, 0);
-          leftHipRef.current?.rotation.set(0.58, 0.42, -0.34);
-          rightHipRef.current?.rotation.set(0.58, -0.42, 0.34);
+          leftHipRef.current?.rotation.set(0.58, 0, 0);
+          rightHipRef.current?.rotation.set(0.58, 0, 0);
           leftKneeRef.current && (leftKneeRef.current.rotation.x = -1.82);
           rightKneeRef.current && (rightKneeRef.current.rotation.x = -1.82);
-          leftAnkleRef.current && (leftAnkleRef.current.rotation.x = 0.22);
-          rightAnkleRef.current && (rightAnkleRef.current.rotation.x = 0.22);
+          leftAnkleRef.current && (leftAnkleRef.current.rotation.x = 0.08);
+          rightAnkleRef.current && (rightAnkleRef.current.rotation.x = 0.08);
           leftClavicleRef.current?.rotation.set(0, -0.02, 0.04);
           rightClavicleRef.current?.rotation.set(0, 0.02, -0.04);
-          leftArmRef.current?.rotation.set(driverPose ? 1.05 : 0.48, 0, 0.08);
-          rightArmRef.current?.rotation.set(driverPose ? 1.05 : 0.48, 0, -0.08);
-          leftForearmRef.current?.rotation.set(driverPose ? 0.38 : 0.9, 0, -0.08);
-          rightForearmRef.current?.rotation.set(driverPose ? 0.38 : 0.9, 0, 0.08);
+          leftArmRef.current?.rotation.set(driverPose ? 0.92 : 0.68, 0, 0.08);
+          rightArmRef.current?.rotation.set(driverPose ? 0.92 : 0.68, 0, -0.08);
+          leftForearmRef.current?.rotation.set(driverPose ? 0.4 : 0.68, 0, -0.08);
+          rightForearmRef.current?.rotation.set(driverPose ? 0.4 : 0.68, 0, 0.08);
           leftWristRef.current?.rotation.set(0, 0, 0);
           rightWristRef.current?.rotation.set(0, 0, 0);
           if (leftFingersRef.current) leftFingersRef.current.rotation.z = driverPose ? 0.58 : 0.16;
           if (rightFingersRef.current) rightFingersRef.current.rotation.z = driverPose ? -0.58 : -0.16;
           if (leftThumbRef.current) leftThumbRef.current.rotation.z = 0.38;
           if (rightThumbRef.current) rightThumbRef.current.rotation.z = -0.38;
+          rootRef.current.updateWorldMatrix(true, true);
+          const blend = 1 - Math.exp(-18 * dt);
+          if (driverPose) {
+            if (leftArmRef.current && leftForearmRef.current && targets.leftHand) {
+              aimTwoBoneLimb(
+                leftArmRef.current,
+                leftForearmRef.current,
+                targets.leftHand,
+                AVATAR_UPPER_ARM_LEN,
+                AVATAR_FOREARM_LEN,
+                -1,
+                blend
+              );
+            }
+            if (rightArmRef.current && rightForearmRef.current && targets.rightHand) {
+              aimTwoBoneLimb(
+                rightArmRef.current,
+                rightForearmRef.current,
+                targets.rightHand,
+                AVATAR_UPPER_ARM_LEN,
+                AVATAR_FOREARM_LEN,
+                1,
+                blend
+              );
+            }
+          }
+          if (leftHipRef.current && leftKneeRef.current && targets.leftFoot) {
+            aimTwoBoneLimb(
+              leftHipRef.current,
+              leftKneeRef.current,
+              targets.leftFoot,
+              AVATAR_THIGH_LEN,
+              AVATAR_SHIN_LEN,
+              -1,
+              blend
+            );
+          }
+          if (rightHipRef.current && rightKneeRef.current && targets.rightFoot) {
+            aimTwoBoneLimb(
+              rightHipRef.current,
+              rightKneeRef.current,
+              targets.rightFoot,
+              AVATAR_THIGH_LEN,
+              AVATAR_SHIN_LEN,
+              1,
+              blend
+            );
+          }
         }
       }
       if (!bikeRider && contactShadowRef.current) contactShadowRef.current.visible = true;
@@ -811,7 +935,6 @@ export function VisitorCharacter({
     if (rootRef.current) rootRef.current.visible = wheelRide == null;
     if (contactShadowRef.current) contactShadowRef.current.visible = true;
 
-    const dt = Math.min(0.05, Math.max(0.001, rawDelta));
     const t = state.clock.elapsedTime;
     if (waveNonce !== lastWaveNonceRef.current) {
       lastWaveNonceRef.current = waveNonce;

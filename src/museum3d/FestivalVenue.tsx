@@ -4,13 +4,15 @@ import * as THREE from 'three';
 import { getDJTrack } from '../lib/musicLibrary';
 import { djAudio } from '../lib/djAudio';
 import { festivalLighting } from '../lib/festivalLighting';
-import { FESTIVAL_ORIGIN, FESTIVAL_PLAZA, FESTIVAL_WALK } from '../types/festivalLayout';
+import { FESTIVAL_DJ_LOVESEAT, FESTIVAL_ORIGIN, FESTIVAL_PLAZA, FESTIVAL_WALK } from '../types/festivalLayout';
+import { FESTIVAL_DJ_SEAT_SPOTS, type SeatSpot } from './floorplan';
 
 interface FestivalVenueProps {
   currentTrackId: string;
   isPlaying: boolean;
   controllerName: string | null;
   onInteractBooth: () => void;
+  onSelectSeatSpot?: (seat: SeatSpot) => void;
   maxAnimRange?: number;
 }
 
@@ -136,7 +138,13 @@ function StageLights({ playing, bpm, maxAnimRange }: { playing: boolean; bpm: nu
   </group>;
 }
 
-export function FestivalVenue({ currentTrackId, isPlaying, onInteractBooth, maxAnimRange = 75 }: FestivalVenueProps) {
+export function FestivalVenue({
+  currentTrackId,
+  isPlaying,
+  onInteractBooth,
+  onSelectSeatSpot,
+  maxAnimRange = 75,
+}: FestivalVenueProps) {
   const track = getDJTrack(currentTrackId);
   const width = FESTIVAL_PLAZA.maxX - FESTIVAL_PLAZA.minX;
   const depth = FESTIVAL_PLAZA.maxZ - FESTIVAL_PLAZA.minZ;
@@ -205,6 +213,69 @@ export function FestivalVenue({ currentTrackId, isPlaying, onInteractBooth, maxA
         </mesh>)}
         <mesh position={[0, 0.59, 0]}><boxGeometry args={[0.5, 0.06, 0.65]} /><meshStandardMaterial color="#111117" /></mesh>
       </group>
+    </group>
+    <group
+      name="djCoupleLoveseat"
+      position={[
+        FESTIVAL_DJ_LOVESEAT.x - FESTIVAL_ORIGIN.x,
+        0,
+        FESTIVAL_DJ_LOVESEAT.z - FESTIVAL_ORIGIN.z,
+      ]}
+    >
+      {([
+        [-0.98, -0.34],
+        [0.98, -0.34],
+        [-0.98, 0.34],
+        [0.98, 0.34],
+      ] as const).map(([x, z]) => (
+        <mesh key={`${x}-${z}`} position={[x, 0.2, z]} castShadow>
+          <boxGeometry args={[0.055, 0.4, 0.055]} />
+          <meshStandardMaterial color="#262631" metalness={0.78} roughness={0.28} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.36, 0]} castShadow>
+        <boxGeometry args={[2.22, 0.08, 0.92]} />
+        <meshStandardMaterial color="#30263f" metalness={0.48} roughness={0.32} />
+      </mesh>
+      <mesh position={[0, 0.82, 0.34]} rotation={[0.1, 0, 0]} castShadow>
+        <boxGeometry args={[2.2, 0.68, 0.18]} />
+        <meshPhysicalMaterial color="#302044" roughness={0.5} metalness={0.08} clearcoat={0.28} clearcoatRoughness={0.46} />
+      </mesh>
+      {FESTIVAL_DJ_SEAT_SPOTS.map((seat) => (
+        <group key={seat.id} position={[seat.seatPos[0] - FESTIVAL_DJ_LOVESEAT.x, 0, 0]}>
+          <mesh
+            position={[0, 0.435, -0.015]}
+            castShadow
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectSeatSpot?.(seat);
+            }}
+          >
+            <boxGeometry args={[0.98, 0.16, 0.78]} />
+            <meshPhysicalMaterial color="#4b326c" roughness={0.46} metalness={0.06} clearcoat={0.34} clearcoatRoughness={0.38} />
+          </mesh>
+          <mesh position={[0, 0.82, 0.225]} rotation={[0.1, 0, 0]} castShadow>
+            <boxGeometry args={[0.98, 0.52, 0.1]} />
+            <meshPhysicalMaterial color="#49315f" roughness={0.5} metalness={0.04} clearcoat={0.28} clearcoatRoughness={0.42} />
+          </mesh>
+        </group>
+      ))}
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 1.08, 0.65, 0.02]} castShadow>
+            <boxGeometry args={[0.16, 0.16, 0.72]} />
+            <meshPhysicalMaterial color="#38294b" roughness={0.48} clearcoat={0.28} />
+          </mesh>
+          <mesh position={[side * 1.08, 0.48, 0.02]}>
+            <boxGeometry args={[0.045, 0.3, 0.05]} />
+            <meshStandardMaterial color="#c6a45c" metalness={0.78} roughness={0.24} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.425, -0.466]}>
+        <boxGeometry args={[1.72, 0.028, 0.02]} />
+        <meshStandardMaterial color="#d1b46c" metalness={0.78} roughness={0.22} />
+      </mesh>
     </group>
   </group>;
 }
