@@ -2480,46 +2480,6 @@ export function MuseumScene({
           </div>
         )}
 
-      {/* Transparent Bottom-Left Aligned Controls Card (desktop md+, never overlaps mobile touch controls) */}
-      {controlsActive && (
-        <div className="pointer-events-none fixed bottom-4 left-4 z-20 hidden w-[min(220px,calc(100vw-2rem))] border border-[#F5F1E8]/20 bg-[#12100E]/78 px-3 py-2 text-[#F5F1E8] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)] md:block">
-          <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-[#E6BA8A]">
-            {isDriving ? 'Drive Keys' : 'Controls'}
-          </p>
-          <div className="grid grid-cols-[44px_1fr] items-center gap-x-2.5 gap-y-1 font-mono text-[10px]">
-            {isDriving ? (
-              <>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">W</span>
-                <span className="text-[#E2DACD]">Accel</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">S</span>
-                <span className="text-[#E2DACD]">Brake/Rev</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">A / D</span>
-                <span className="text-[#E2DACD]">Steer</span>
-                <span className="border border-[#D4A373]/60 py-0.5 text-center text-[#E8BC8A]">SPACE</span>
-                <span className="text-[#E2DACD]">Drift</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">L</span>
-                <span className="text-[#E2DACD]">Lights</span>
-                <span className="border border-[#D4A373]/60 py-0.5 text-center text-[#E8BC8A]">E</span>
-                <span className="text-[#E2DACD]">Exit Car</span>
-              </>
-            ) : (
-              <>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">WASD</span>
-                <span className="text-[#E2DACD]">Move</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">SHIFT</span>
-                <span className="text-[#E2DACD]">Run</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">SPACE</span>
-                <span className="text-[#E2DACD]">Jump</span>
-                <span className="border border-[#F5F1E8]/28 py-0.5 text-center text-[#F5F1E8]">G</span>
-                <span className="text-[#E2DACD]">Wave</span>
-                <span className="border border-[#D4A373]/60 py-0.5 text-center text-[#E8BC8A]">E</span>
-                <span className="text-[#E2DACD]">Interact</span>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Transparent Bottom-Right Vehicle Telemetry OR Compact Corner Quick Dock */}
       {controlsActive && isDriving && (
         <div className="fixed bottom-4 right-4 z-20 flex items-center gap-3.5 border border-[#F5F1E8]/22 bg-[#12100E]/28 px-4 py-2.5 text-[#F5F1E8] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
