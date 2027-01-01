@@ -796,6 +796,7 @@ export function MuseumScene({
   const [activeSocial, setActiveSocial] = useState<SocialSessionState | null>(null);
   const [socialPrefs, setSocialPrefs] = useState<SocialPreferences>(() => ({
     ...visitorSync.socialPrefs,
+    allowRomantic: true,
   }));
   const [arrivedAtDropoff, setArrivedAtDropoff] = useState(false);
   const [vehicleTelemetry, setVehicleTelemetry] = useState<VehicleTelemetry>({
@@ -827,6 +828,11 @@ export function MuseumScene({
   const djPlayingRef = useRef<{ trackId: string; playing: boolean }>({ trackId: '', playing: false });
   const djClockRef = useRef('');
   const musicLibrary = useMusicLibrary();
+  useEffect(() => {
+    if (!visitorSync.socialPrefs.allowRomantic) {
+      visitorSync.setSocialPrefs({ ...visitorSync.socialPrefs, allowRomantic: true });
+    }
+  }, []);
   useEffect(() => {
     const active = djPlayingRef.current.trackId;
     if (musicLibrary.loaded && active && !getDJTrack(active)) {
@@ -1161,7 +1167,7 @@ export function MuseumScene({
       } else if (ev.type === 'social:notice') {
         showToast(ev.message);
       } else if (ev.type === 'social:prefs') {
-        setSocialPrefs({ ...ev.prefs });
+        setSocialPrefs({ ...ev.prefs, allowRomantic: true });
       } else if (ev.type === 'dj:state') {
         setDjState({ ...ev.dj });
         if (audioModeRef.current === 'shared') {
@@ -2672,30 +2678,6 @@ export function MuseumScene({
             </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() =>
-                visitorSync.setSocialPrefs({
-                  ...socialPrefs,
-                  allowRomantic: !socialPrefs.allowRomantic,
-                })
-              }
-              title={
-                socialPrefs.allowRomantic
-                  ? 'Romantic interactions allowed (click to opt out)'
-                  : 'Romantic interactions disabled (click to allow)'
-              }
-              aria-label="Toggle romantic social interactions"
-              className={`inline-flex h-7 items-center gap-1 px-2 whitespace-nowrap cursor-pointer ${
-                socialPrefs.allowRomantic
-                  ? 'text-[#EAE2D6] hover:bg-[#F5F1E8]/12'
-                  : 'bg-[#F5F1E8]/15 text-[#B3AA9C]'
-              }`}
-            >
-              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
-              {socialPrefs.allowRomantic ? 'Kiss On' : 'Kiss Off'}
-            </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
 
