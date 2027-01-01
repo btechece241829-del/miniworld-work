@@ -1042,7 +1042,6 @@ export function CampusVehicle({
         <group ref={bodyRef}>
           <LuxuryCarBody
             paintColor="#20252C"
-            caliperColor="#B68A4A"
             headlightsOn={headlightsOnRef.current}
             isDriving={isDriving}
             lightRefs={{ brakeMatRef: brakeLightMatRef, revMatRef: revLightMatRef }}

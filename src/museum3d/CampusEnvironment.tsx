@@ -488,7 +488,6 @@ function ParkedSedan({ x, z, rotY, color }: { x: number; z: number; rotY: number
       </mesh>
       <LuxuryCarBody
         paintColor={color}
-        caliperColor="#7A7F88"
         headlightsOn={false}
         isDriving={false}
         assets={carAssets}

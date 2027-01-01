@@ -184,7 +184,6 @@ const _mSpinePartner = new THREE.Matrix4();
 const _mPartnerTorsoWorld = new THREE.Matrix4();
 
 const _vPartnerShoulderR = new THREE.Vector3();
-const _vPartnerShoulderL = new THREE.Vector3();
 const _vPartnerUpperBackL = new THREE.Vector3();
 const _vPartnerMidBackR = new THREE.Vector3();
 const _vPartnerWaistSideR = new THREE.Vector3();

@@ -161,6 +161,18 @@ class VisitorSyncClient {
     return null;
   }
 
+  private clearTransientConnectionState() {
+    this.remoteVisitors.clear();
+    this.activeSocialSessions.clear();
+    this.occupiedSeats.clear();
+    this.incomingRequest = null;
+    this.outgoingRequest = null;
+    this.wheelRide = null;
+    this.luckyControllerId = null;
+    this.sharedLucky = null;
+    this.vehicleState = { ...DEFAULT_VEHICLE_STATE };
+  }
+
   private updateClockOffset(serverNow: unknown) {
     if (typeof serverNow !== 'number' || !Number.isFinite(serverNow)) return;
     const sample = serverNow - Date.now();
@@ -240,11 +252,7 @@ class VisitorSyncClient {
       this.ws = null;
     }
     this.isConnected = false;
-    this.remoteVisitors.clear();
-    this.activeSocialSessions.clear();
-    this.wheelRide = null;
-    this.incomingRequest = null;
-    this.outgoingRequest = null;
+    this.clearTransientConnectionState();
   }
 
   private openSocket() {
@@ -565,11 +573,14 @@ class VisitorSyncClient {
     };
 
     socket.onclose = () => {
-      if (this.ws === socket) this.ws = null;
+      // Ignore a late close from an obsolete socket. A reconnect may already
+      // have installed a newer connection by the time this callback fires.
+      if (this.ws !== socket) return;
+      this.ws = null;
       this.isConnected = false;
-      this.activeSocialSessions.clear();
-      this.incomingRequest = null;
-      this.outgoingRequest = null;
+      this.clearTransientConnectionState();
+      this.emit({ type: 'vehicle:state', vehicle: this.vehicleState });
+      this.emit({ type: 'count', count: this.getOnlineCount() });
       this.emit({ type: 'disconnected' });
       if (!this.intentionallyClosed) {
         this.scheduleReconnect();

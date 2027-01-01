@@ -567,7 +567,7 @@ export function createFlagstonePBR(anisotropy = 8): CampusSurfacePBR {
   const s = 512;
   const [c, ctx] = makeCanvas(s, s);
   const [r, rctx] = makeCanvas(s, s);
-  const [hCanv, hCtx] = makeCanvas(s, s);
+  const [, hCtx] = makeCanvas(s, s);
 
   // Mossy crushed-granite grout bed between flagstones
   ctx.fillStyle = '#292722';

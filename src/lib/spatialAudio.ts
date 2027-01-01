@@ -32,22 +32,18 @@ class SpatialCampusAudio {
   private engineOscB: OscillatorNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
   private engineGain: GainNode | null = null;
-  private tireNoise: AudioBufferSourceNode | null = null;
   private tireFilter: BiquadFilterNode | null = null;
   private tireGain: GainNode | null = null;
-  private screechNoise: AudioBufferSourceNode | null = null;
   private screechFilter: BiquadFilterNode | null = null;
   private screechGain: GainNode | null = null;
   private screechOsc: OscillatorNode | null = null;
   private screechOscGain: GainNode | null = null;
 
   // Continuous outdoor wind vs indoor gallery quiet room-tone
-  private windNoise: AudioBufferSourceNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
   private windGain: GainNode | null = null;
 
   // Continuous distance-attenuated fountain & cascade water murmur
-  private waterNoise: AudioBufferSourceNode | null = null;
   private waterFilter: BiquadFilterNode | null = null;
   private waterGain: GainNode | null = null;
 
@@ -171,7 +167,6 @@ class SpatialCampusAudio {
     tireGain.connect(master);
     tireSrc.start();
 
-    this.tireNoise = tireSrc;
     this.tireFilter = tireFilter;
     this.tireGain = tireGain;
 
@@ -202,7 +197,6 @@ class SpatialCampusAudio {
     screechOscGain.connect(screechFilter);
     screechOsc.start();
 
-    this.screechNoise = screechSrc;
     this.screechFilter = screechFilter;
     this.screechGain = screechGain;
     this.screechOsc = screechOsc;
@@ -225,7 +219,6 @@ class SpatialCampusAudio {
     windGain.connect(master);
     windSrc.start();
 
-    this.windNoise = windSrc;
     this.windFilter = windFilter;
     this.windGain = windGain;
 
@@ -247,7 +240,6 @@ class SpatialCampusAudio {
     waterGain.connect(master);
     waterSrc.start();
 
-    this.waterNoise = waterSrc;
     this.waterFilter = waterFilter;
     this.waterGain = waterGain;
 

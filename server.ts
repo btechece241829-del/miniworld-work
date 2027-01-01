@@ -38,7 +38,6 @@ import {
   FERRIS_WHEEL,
   WHEEL_NPC_CABINS,
   WHEEL_SEAT_COUNT,
-  isCabinAtPlatform,
   type WheelSeatIndex,
 } from './src/museum3d/ferrisWheelLayout.ts';
 

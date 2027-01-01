@@ -821,7 +821,6 @@ export function VisitorAvatarMesh({
                   hairMat={mats.hairMat}
                   highlightMat={mats.hairHighlightMat}
                   brassMat={mats.brass}
-                  castShadow={castShadow}
                 />
               </group>
             </group>
@@ -930,7 +929,6 @@ export function VisitorAvatarMesh({
                 soleMat={mats.sole}
                 weltMat={mats.welt}
                 isFemale={isFemale}
-                castShadow={castShadow}
               />
             </group>
           </group>
@@ -964,7 +962,6 @@ export function VisitorAvatarMesh({
                 soleMat={mats.sole}
                 weltMat={mats.welt}
                 isFemale={isFemale}
-                castShadow={castShadow}
               />
             </group>
           </group>
@@ -979,13 +976,11 @@ function BootMesh({
   soleMat,
   weltMat,
   isFemale,
-  castShadow,
 }: {
   shoeMat: THREE.MeshPhysicalMaterial;
   soleMat: THREE.MeshStandardMaterial;
   weltMat: THREE.MeshStandardMaterial;
   isFemale: boolean;
-  castShadow: boolean;
 }) {
   return (
     <>
@@ -1023,13 +1018,11 @@ function HairGeometry({
   hairMat,
   highlightMat,
   brassMat,
-  castShadow,
 }: {
   hairId: string;
   hairMat: THREE.MeshStandardMaterial;
   highlightMat: THREE.MeshStandardMaterial;
   brassMat: THREE.MeshStandardMaterial;
-  castShadow: boolean;
 }) {
   // Subtle shared temple side-locks so hair blends naturally into cheekbones/ears
   const sideburns = (

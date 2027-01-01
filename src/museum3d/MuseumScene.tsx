@@ -1081,6 +1081,10 @@ export function MuseumScene({
         setIncomingSocial(null);
         setOutgoingSocial(null);
         setActiveSocial(null);
+        setIsDriving(false);
+        setVehicleRole('none');
+        setSharedVehicle({ ...visitorSync.vehicleState });
+        setNearbyVisitor(null);
         wheelBoardPendingRef.current = false;
         setWheelRide(null);
       } else if (ev.type === 'vehicle:state') {

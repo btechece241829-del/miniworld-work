@@ -467,14 +467,12 @@ export function DetailedWheel({
  */
 export function LuxuryCarBody({
   paintColor = '#1E232A',
-  caliperColor = '#B68A4A',
   headlightsOn = true,
   isDriving = false,
   lightRefs,
   assets,
 }: {
   paintColor?: string;
-  caliperColor?: string;
   headlightsOn?: boolean;
   isDriving?: boolean;
   lightRefs?: CarLightRefs;
