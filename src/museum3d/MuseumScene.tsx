@@ -2072,13 +2072,17 @@ export function MuseumScene({
         <div className="pointer-events-none fixed left-4 top-4 z-20 max-w-[44vw] border border-[#F5F1E8]/22 bg-[#12100E]/28 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">
           <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#E6BA8A]">
             {campusZone ? campusZone.code : currentRoom.code}
-            {visitorProfile ? ` · ${visitorProfile.displayName}` : ''}
             {onlineCount > 1 ? ` · ${onlineCount} visitors` : ''}
             {` · ${connectionStatus === 'connected' ? 'online' : connectionStatus === 'connecting' ? 'connecting' : 'reconnecting'}`}
           </p>
           <p className="font-serif text-lg leading-tight truncate">
             {campusZone ? campusZone.title : currentRoom.title}
           </p>
+          {visitorProfile && (
+            <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#B3AA9C]">
+              Guest · {visitorProfile.displayName}
+            </p>
+          )}
           {objectiveCue && (
             <p className="mt-0.5 text-[10px] leading-snug text-[#E2DACD]">{objectiveCue}</p>
           )}
