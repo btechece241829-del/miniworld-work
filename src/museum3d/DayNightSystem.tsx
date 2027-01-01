@@ -68,7 +68,6 @@ const DAY_BOTTOM = new THREE.Color('#A9D8E5');
 const NIGHT_TOP = new THREE.Color('#071226');
 const NIGHT_HORIZON = new THREE.Color('#263B60');
 const NIGHT_BOTTOM = new THREE.Color('#0D1A31');
-const DUSK_HORIZON = new THREE.Color('#E99A73');
 const DAY_SUN = new THREE.Color('#FFF0C7');
 const NIGHT_SUN = new THREE.Color('#7896C8');
 const DAY_HEMISPHERE_GROUND = new THREE.Color('#6B765B');
@@ -86,7 +85,7 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 
 /**
  * A lightweight procedural sky and lighting rig. Auto mode follows the
- * server-synchronized clock and advances one in-world hour every 30 seconds,
+ * server-synchronized clock and advances one in-world hour every five minutes,
  * so every connected visitor sees the same phase of the day. Day/Night modes
  * are useful for demos and screenshots without changing campus geometry.
  */
@@ -127,19 +126,23 @@ export function DayNightSystem({ mode, getServerNowMs, sunRef, hemisphereRef, fi
   const geometry = useMemo(() => new THREE.SphereGeometry(600, 32, 20), []);
 
   useFrame(() => {
-    const autoHour = ((getServerNowMs() / 30000) % 24 + 24) % 24;
+    const autoHour = ((getServerNowMs() / 300000) % 24 + 24) % 24;
     const hour = mode === 'day' ? 12 : mode === 'night' ? 0 : autoHour;
     const sunAngle = ((hour - 6) / 12) * Math.PI;
     const sunAltitude = Math.sin(sunAngle);
-    const dayAmount = smoothstep(-0.14, 0.18, sunAltitude);
-    const twilightAmount = clamp01(1 - Math.abs(sunAltitude) / 0.34) * (1 - dayAmount * 0.72);
+    const dayAmount = smoothstep(-0.08, 0.12, sunAltitude);
+    // Explicit Day/Night modes stay clean and stable. Auto mode has only a
+    // restrained lighting transition instead of an orange/purple sky wash.
+    const twilightAmount = mode === 'auto'
+      ? clamp01(1 - Math.abs(sunAltitude) / 0.22) * 0.18
+      : 0;
     const azimuth = ((hour - 12) / 24) * Math.PI * 2;
 
     sunDirection.set(Math.cos(azimuth), Math.max(-0.22, sunAltitude), Math.sin(azimuth)).normalize();
     moonDirection.copy(sunDirection).multiplyScalar(-1);
 
     topColor.copy(NIGHT_TOP).lerp(DAY_TOP, dayAmount);
-    horizonColor.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, dayAmount).lerp(DUSK_HORIZON, twilightAmount);
+    horizonColor.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, dayAmount);
     bottomColor.copy(NIGHT_BOTTOM).lerp(DAY_BOTTOM, dayAmount);
     sunColor.copy(NIGHT_SUN).lerp(DAY_SUN, dayAmount);
     backgroundColor.copy(horizonColor).lerp(topColor, 0.48).lerp(bottomColor, 0.12);
