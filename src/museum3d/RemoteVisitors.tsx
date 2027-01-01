@@ -25,6 +25,7 @@ import {
 
 interface RemoteVisitorsProps {
   vehiclePosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  showNameplates?: boolean;
 }
 
 function wrapAngleDiff(target: number, current: number): number {
@@ -45,7 +46,7 @@ function solveSeatedLeg(pelvisY: number, hipX: number): { kneeX: number; ankleX:
  * Renders every genuinely connected remote visitor in the shared virtual museum.
  * Zero fake bots — only active WebSocket sessions appear, and disconnect cleanup is automatic.
  */
-export function RemoteVisitors({ vehiclePosRef }: RemoteVisitorsProps) {
+export function RemoteVisitors({ vehiclePosRef, showNameplates = true }: RemoteVisitorsProps) {
   const [visitorIds, setVisitorIds] = useState<string[]>(() =>
     Array.from(visitorSync.remoteVisitors.keys())
   );
@@ -78,6 +79,7 @@ export function RemoteVisitors({ vehiclePosRef }: RemoteVisitorsProps) {
               initial={snapshot}
               shadowTex={shadowTex}
               vehiclePosRef={vehiclePosRef}
+              showNameplate={showNameplates}
             />
           </group>
         );
@@ -91,7 +93,7 @@ export function RemoteVisitors({ vehiclePosRef }: RemoteVisitorsProps) {
  * Strictly keyed by owner visitorId so duplicate puppies can never appear, and
  * uses distance-based frame skipping & label culling for GT 730 / mobile speed.
  */
-export function SharedLuckyActor() {
+export function SharedLuckyActor({ showNameplate = true }: { showNameplate?: boolean }) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const chestRef = useRef<THREE.Group>(null);
@@ -170,7 +172,7 @@ export function SharedLuckyActor() {
 
     // Distance-based LOD label culling & update frequency throttling (zero React re-renders)
     if (labelRef.current) {
-      labelRef.current.visible = dist < 38;
+      labelRef.current.visible = showNameplate && dist < 38;
     }
 
     frameCountRef.current += 1;
@@ -211,7 +213,7 @@ export function SharedLuckyActor() {
     animateLuckyRig(rig, anim, speed, state.clock.elapsedTime, effDt, varsRef.current);
   });
 
-  return <LuckyPuppyMesh rig={rig} labelRef={labelRef} showLabel labelText="LUCKY" castShadow={false}
+  return <LuckyPuppyMesh rig={rig} labelRef={labelRef} showLabel={showNameplate} labelText="Lucky" castShadow={false}
     onClick={(event) => { event.stopPropagation(); visitorSync.sendLuckyCommand('pet'); }} />;
 }
 
@@ -220,11 +222,13 @@ function RemoteVisitorActor({
   initial,
   shadowTex,
   vehiclePosRef,
+  showNameplate,
 }: {
   visitorId: string;
   initial: RemoteVisitorState;
   shadowTex: THREE.CanvasTexture;
   vehiclePosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  showNameplate: boolean;
 }) {
   const rootRef = useRef<THREE.Group>(null);
   const pelvisRef = useRef<THREE.Group>(null);
@@ -744,6 +748,7 @@ function RemoteVisitorActor({
       {/* Crisp floating display name sprite (zero React portal root / zero DOM overhead) */}
       <sprite
         ref={labelSpriteRef}
+        visible={showNameplate}
         position={[0, 2.02, 0]}
         scale={[
           0.22 * (dndActiveRef.current ? nameBadges.busy.aspect : nameBadges.normal.aspect),

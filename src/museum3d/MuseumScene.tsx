@@ -1247,6 +1247,10 @@ export function MuseumScene({
   const [luckyComeNonce, setLuckyComeNonce] = useState(0);
   const [luckyPetNonce, setLuckyPetNonce] = useState(0);
   const [showHudDrawer, setShowHudDrawer] = useState(false);
+  const [showNameplates, setShowNameplates] = useState(() => localStorage.getItem('miniworld-nameplates') !== 'off');
+  useEffect(() => {
+    localStorage.setItem('miniworld-nameplates', showNameplates ? 'on' : 'off');
+  }, [showNameplates]);
   const [exhibits, setExhibits] = useState<PlacedExhibitInfo[]>([]);
   const [musicOn, setMusicOn] = useState(ambientAudio.isPlaying());
   const [speakingId, setSpeakingId] = useState<string | null>(audioGuide.getSpeakingId());
@@ -1908,7 +1912,7 @@ export function MuseumScene({
             />
 
             {/* Real Connected Visitors in Shared Virtual Museum */}
-            <RemoteVisitors vehiclePosRef={vehiclePosRef} />
+            <RemoteVisitors vehiclePosRef={vehiclePosRef} showNameplates={showNameplates} />
 
             {/* Local Visitor's Loyal Puppy Companion — Lucky */}
             {luckyControllerId && luckyControllerId === visitorProfile?.id ? <LuckyCompanion
@@ -1923,8 +1927,9 @@ export function MuseumScene({
               command={luckyMode}
               comeNonce={luckyComeNonce}
               petNonce={luckyPetNonce}
+              showNameplate={showNameplates}
               onFeedback={showToast}
-            /> : luckyControllerId ? <SharedLuckyActor /> : null}
+            /> : luckyControllerId ? <SharedLuckyActor showNameplate={showNameplates} /> : null}
 
             {/* Animated Ticket Counter Employee & Entrance Security Guard NPCs */}
             <MuseumNPCs
@@ -2730,6 +2735,20 @@ export function MuseumScene({
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               {qualityTier === 'auto' ? 'Auto' : quality.label}
+            </button>
+
+            <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setShowNameplates((visible) => !visible)}
+              aria-pressed={showNameplates}
+              title="Toggle floating visitor and Lucky names"
+              className={`inline-flex h-7 items-center gap-1 px-2 whitespace-nowrap cursor-pointer ${
+                showNameplates ? 'text-[#EAE2D6] hover:bg-[#F5F1E8]/12' : 'text-[#9A9286] hover:bg-[#F5F1E8]/12'
+              }`}
+            >
+              Names {showNameplates ? 'On' : 'Off'}
             </button>
           </div>
           </div>}

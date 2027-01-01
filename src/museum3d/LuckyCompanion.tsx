@@ -182,6 +182,7 @@ interface LuckyCompanionProps {
   command: 'follow' | 'sit';
   comeNonce: number;
   petNonce: number;
+  showNameplate?: boolean;
   onFeedback?: (msg: string) => void;
 }
 
@@ -204,6 +205,7 @@ export function LuckyCompanion({
   command,
   comeNonce,
   petNonce,
+  showNameplate = true,
   onFeedback,
 }: LuckyCompanionProps) {
   const rootRef = useRef<THREE.Group>(null);
@@ -953,7 +955,7 @@ export function LuckyCompanion({
   return (
     <LuckyPuppyMesh
       rig={rig}
-      showLabel
+      showLabel={showNameplate}
       labelText="Lucky"
       onClick={(e) => {
         e.stopPropagation();
