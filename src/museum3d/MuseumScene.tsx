@@ -1767,6 +1767,7 @@ export function MuseumScene({
 
           <DayNightSystem
             mode={dayNightMode}
+            getServerNowMs={() => visitorSync.getServerNowMs()}
             sunRef={dirLightRef}
             hemisphereRef={hemisphereLightRef}
             fillRef={fillLightRef}

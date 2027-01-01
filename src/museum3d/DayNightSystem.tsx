@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -6,6 +6,7 @@ export type DayNightMode = 'auto' | 'day' | 'night';
 
 interface DayNightSystemProps {
   mode: DayNightMode;
+  getServerNowMs: () => number;
   sunRef: React.MutableRefObject<THREE.DirectionalLight | null>;
   hemisphereRef: React.MutableRefObject<THREE.HemisphereLight | null>;
   fillRef: React.MutableRefObject<THREE.DirectionalLight | null>;
@@ -84,20 +85,13 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 }
 
 /**
- * A lightweight procedural sky and lighting rig. Auto mode follows the local
- * clock and advances one in-world hour every 30 seconds, so a full day is
- * visible during a normal visit. Day/Night modes are useful for demos and
- * screenshots without changing any of the existing campus geometry.
+ * A lightweight procedural sky and lighting rig. Auto mode follows the
+ * server-synchronized clock and advances one in-world hour every 30 seconds,
+ * so every connected visitor sees the same phase of the day. Day/Night modes
+ * are useful for demos and screenshots without changing campus geometry.
  */
-export function DayNightSystem({ mode, sunRef, hemisphereRef, fillRef }: DayNightSystemProps) {
+export function DayNightSystem({ mode, getServerNowMs, sunRef, hemisphereRef, fillRef }: DayNightSystemProps) {
   const { scene } = useThree();
-  const startHourRef = useRef<number>(
-    (() => {
-      const now = new Date();
-      return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-    })()
-  );
-  const elapsedRef = useRef(0);
   const skyMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -132,10 +126,8 @@ export function DayNightSystem({ mode, sunRef, hemisphereRef, fillRef }: DayNigh
   const moonDirection = useMemo(() => new THREE.Vector3(), []);
   const geometry = useMemo(() => new THREE.SphereGeometry(600, 32, 20), []);
 
-  useFrame((state, rawDt) => {
-    const dt = Math.min(0.1, Math.max(0, rawDt));
-    elapsedRef.current += dt;
-    const autoHour = (startHourRef.current + elapsedRef.current / 30) % 24;
+  useFrame(() => {
+    const autoHour = ((getServerNowMs() / 30000) % 24 + 24) % 24;
     const hour = mode === 'day' ? 12 : mode === 'night' ? 0 : autoHour;
     const sunAngle = ((hour - 6) / 12) * Math.PI;
     const sunAltitude = Math.sin(sunAngle);
@@ -187,8 +179,6 @@ export function DayNightSystem({ mode, sunRef, hemisphereRef, fillRef }: DayNigh
       fill.color.copy(NIGHT_SUN).lerp(DAY_FILL, dayAmount);
     }
 
-    // Keep the clock alive even when the tab is throttled and resumes.
-    if (state.clock.elapsedTime > 60 * 60 * 12) elapsedRef.current %= 720;
   });
 
   return <mesh geometry={geometry} material={skyMaterial} frustumCulled={false} renderOrder={-100} />;
