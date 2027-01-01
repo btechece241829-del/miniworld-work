@@ -97,13 +97,31 @@ export function CampusMotorbike({ isDriving, vehicleRole, inputActive, onExitVeh
   });
 
   return <group ref={rootRef} position={[SPAWN.x, 0, SPAWN.z]}>
-    <mesh position={[0, 0.62, 0]} castShadow><boxGeometry args={[0.48, 0.34, 1.9]} /><meshStandardMaterial color="#c5143b" metalness={0.75} roughness={0.23} /></mesh>
-    <mesh position={[0, 0.92, 0.18]} rotation={[0.12, 0, 0]} castShadow><boxGeometry args={[0.42, 0.22, 0.9]} /><meshStandardMaterial color="#11131b" metalness={0.5} roughness={0.28} /></mesh>
-    <mesh position={[0, 1.03, -0.38]}><boxGeometry args={[0.5, 0.06, 0.1]} /><meshStandardMaterial color="#d9e6ff" emissive="#8bbcff" emissiveIntensity={1.2} /></mesh>
-    <mesh position={[0, 1.12, 0.42]}><boxGeometry args={[0.46, 0.06, 0.06]} /><meshStandardMaterial color="#ef274f" emissive="#ef274f" emissiveIntensity={0.9} /></mesh>
-    <mesh position={[0, 0.95, -0.08]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.035, 0.035, 0.8, 10]} /><meshStandardMaterial color="#aab6c6" metalness={0.8} /></mesh>
-    {[-0.38, 0.38].map((x) => <group key={x} position={[x, 0.38, 0]} rotation={[Math.PI / 2, 0, 0]}><mesh><cylinderGeometry args={[0.34, 0.34, 0.16, 16]} /><meshStandardMaterial color="#101217" roughness={0.65} /></mesh><mesh position={[0, 0.09, 0]}><cylinderGeometry args={[0.17, 0.17, 0.02, 12]} /><meshStandardMaterial color="#c9d2dd" metalness={0.8} /></mesh></group>)}
-    <mesh position={[0, 1.0, 0.08]}><boxGeometry args={[1.05, 0.05, 0.05]} /><meshStandardMaterial color="#d3d9e4" metalness={0.8} /></mesh>
-    <pointLight position={[0, 1.0, -0.7]} color="#8bbcff" intensity={0.7} distance={7} />
+    {/* Aligned sport-bike wheels: the axle runs across X, not side-by-side. */}
+    {[-0.88, 0.82].map((z, i) => <group key={z} position={[0, 0.38, z]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh castShadow><cylinderGeometry args={[0.34, 0.34, 0.16, 20]} /><meshStandardMaterial color="#080a0e" roughness={0.72} /></mesh>
+      <mesh position={[0, 0, 0]}><cylinderGeometry args={[0.19, 0.19, 0.18, 16]} /><meshStandardMaterial color="#b8c4d2" metalness={0.9} roughness={0.2} /></mesh>
+      <mesh position={[0.091, 0, 0]}><cylinderGeometry args={[0.08, 0.08, 0.012, 12]} /><meshStandardMaterial color={i === 0 ? '#e5edf7' : '#e33b55'} emissive={i === 0 ? '#8bbcff' : '#e33b55'} emissiveIntensity={0.6} /></mesh>
+    </group>)}
+    {/* Low chassis, sculpted tank and rear fairing */}
+    <mesh position={[0, 0.62, -0.02]} castShadow><boxGeometry args={[0.34, 0.28, 1.28]} /><meshStandardMaterial color="#141923" metalness={0.72} roughness={0.25} /></mesh>
+    <mesh position={[0, 0.78, -0.26]} rotation={[0.12, 0, 0]} castShadow><sphereGeometry args={[0.34, 18, 10]} /><meshStandardMaterial color="#d51d42" metalness={0.68} roughness={0.22} /></mesh>
+    <mesh position={[0, 0.75, 0.38]} rotation={[-0.08, 0, 0]} castShadow><boxGeometry args={[0.42, 0.16, 0.58]} /><meshStandardMaterial color="#a81232" metalness={0.62} roughness={0.26} /></mesh>
+    {/* Two distinct seats for driver and passenger */}
+    <mesh position={[0, 0.88, 0.02]} rotation={[-0.08, 0, 0]}><boxGeometry args={[0.38, 0.08, 0.42]} /><meshStandardMaterial color="#080b11" roughness={0.38} /></mesh>
+    <mesh position={[0, 0.84, 0.49]} rotation={[-0.1, 0, 0]}><boxGeometry args={[0.38, 0.08, 0.34]} /><meshStandardMaterial color="#111622" roughness={0.4} /></mesh>
+    {/* Front aerodynamic fairing, windscreen, mirrors and headlamp */}
+    <mesh position={[0, 0.86, -0.62]} rotation={[0.18, 0, 0]} castShadow><coneGeometry args={[0.3, 0.62, 16, 1, false, 0, Math.PI * 2]} /><meshStandardMaterial color="#bf1739" metalness={0.66} roughness={0.2} /></mesh>
+    <mesh position={[0, 1.12, -0.67]} rotation={[0.28, 0, 0]}><boxGeometry args={[0.32, 0.2, 0.05]} /><meshStandardMaterial color="#1a2738" transparent opacity={0.72} metalness={0.35} roughness={0.18} /></mesh>
+    <mesh position={[0, 0.98, -0.92]}><boxGeometry args={[0.2, 0.08, 0.04]} /><meshStandardMaterial color="#e9f4ff" emissive="#9ccaff" emissiveIntensity={2.1} /></mesh>
+    <mesh position={[0, 0.98, 0.72]}><boxGeometry args={[0.24, 0.055, 0.035]} /><meshStandardMaterial color="#ff294c" emissive="#ff294c" emissiveIntensity={1.4} /></mesh>
+    <mesh position={[0, 1.06, -0.48]}><boxGeometry args={[0.72, 0.035, 0.035]} /><meshStandardMaterial color="#aeb9c8" metalness={0.9} /></mesh>
+    <mesh position={[-0.28, 0.94, -0.62]} rotation={[0, 0, -0.3]}><boxGeometry args={[0.04, 0.04, 0.32]} /><meshStandardMaterial color="#11151d" metalness={0.8} /></mesh>
+    <mesh position={[0.28, 0.94, -0.62]} rotation={[0, 0, 0.3]}><boxGeometry args={[0.04, 0.04, 0.32]} /><meshStandardMaterial color="#11151d" metalness={0.8} /></mesh>
+    {/* Forks and side exhaust */}
+    <mesh position={[-0.12, 0.64, -0.73]} rotation={[0.16, 0, 0]}><cylinderGeometry args={[0.035, 0.035, 0.72, 10]} /><meshStandardMaterial color="#d4dde8" metalness={0.9} /></mesh>
+    <mesh position={[0.12, 0.64, -0.73]} rotation={[0.16, 0, 0]}><cylinderGeometry args={[0.035, 0.035, 0.72, 10]} /><meshStandardMaterial color="#d4dde8" metalness={0.9} /></mesh>
+    <mesh position={[0.27, 0.52, 0.54]} rotation={[0, Math.PI / 2, 0]}><cylinderGeometry args={[0.07, 0.07, 0.62, 12]} /><meshStandardMaterial color="#7d8795" metalness={0.9} roughness={0.2} /></mesh>
+    <pointLight position={[0, 1.0, -0.98]} color="#a8d4ff" intensity={1.1} distance={9} />
   </group>;
 }
