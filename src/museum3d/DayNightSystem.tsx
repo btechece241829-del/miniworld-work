@@ -56,7 +56,7 @@ const SKY_FRAGMENT = `
     vec2 starCell = floor(direction.xz * 180.0 + direction.y * 37.0);
     float stars = step(0.996, hash12(starCell));
     stars *= smoothstep(0.15, 0.7, direction.y) * starIntensity;
-    sky += vec3(0.72, 0.82, 1.0) * stars;
+    sky += vec3(0.72, 0.76, 0.82) * stars;
 
     gl_FragColor = vec4(sky, 1.0);
   }
@@ -65,9 +65,11 @@ const SKY_FRAGMENT = `
 const DAY_TOP = new THREE.Color('#328FD0');
 const DAY_HORIZON = new THREE.Color('#80C5EC');
 const DAY_BOTTOM = new THREE.Color('#A9D8E5');
-const NIGHT_TOP = new THREE.Color('#071226');
-const NIGHT_HORIZON = new THREE.Color('#263B60');
-const NIGHT_BOTTOM = new THREE.Color('#0D1A31');
+// Real night is charcoal/near-black; moonlight and campus lamps provide the
+// cool and warm accents instead of painting the entire sky blue.
+const NIGHT_TOP = new THREE.Color('#020306');
+const NIGHT_HORIZON = new THREE.Color('#0B0E14');
+const NIGHT_BOTTOM = new THREE.Color('#05070B');
 const DAY_SUN = new THREE.Color('#FFF0C7');
 const NIGHT_SUN = new THREE.Color('#7896C8');
 const DAY_HEMISPHERE_GROUND = new THREE.Color('#6B765B');
