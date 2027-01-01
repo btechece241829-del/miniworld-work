@@ -103,7 +103,6 @@ interface VisitorCharacterProps {
   onPlayerPositionUpdate?: (x: number, z: number, yaw: number) => void;
   onTriggerWave?: () => void;
   isDancing?: boolean;
-  onToggleDance?: () => void;
 }
 
 type SeatPhase = 'standing' | 'sitting_down' | 'seated' | 'standing_up';
@@ -299,7 +298,6 @@ export function VisitorCharacter({
   onPlayerPositionUpdate,
   onTriggerWave,
   isDancing = false,
-  onToggleDance,
 }: VisitorCharacterProps) {
   const { camera, gl } = useThree();
 
@@ -435,10 +433,7 @@ export function VisitorCharacter({
   onTriggerWaveRef.current = onTriggerWave;
   const isDancingPropRef = useRef(isDancing);
   isDancingPropRef.current = isDancing;
-  const isDancingLocalRef = useRef(false);
   const danceBlendRef = useRef(0);
-  const onToggleDanceRef = useRef(onToggleDance);
-  onToggleDanceRef.current = onToggleDance;
 
   const beginSit = (seat: SeatSpot) => {
     if (isDrivingRef.current) return;
@@ -630,17 +625,7 @@ export function VisitorCharacter({
         return;
       }
 
-      if (enabledRef.current && !isDrivingRef.current && e.code === 'KeyH') {
-        if (seatPhaseRef.current === 'standing') {
-          e.preventDefault();
-          isDancingLocalRef.current = !isDancingLocalRef.current;
-          onToggleDanceRef.current?.();
-          return;
-        }
-      }
-
       if (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' || e.code.startsWith('Arrow')) {
-        isDancingLocalRef.current = false;
       }
 
       if (enabledRef.current && !isDrivingRef.current && e.code === 'Space') {
@@ -1262,7 +1247,7 @@ export function VisitorCharacter({
     }
 
     const dancingActive =
-      (isDancingLocalRef.current || isDancingPropRef.current) &&
+      isDancingPropRef.current &&
       seatW < 0.1 &&
       groundedRef.current &&
       actualSpeedRef.current < 0.25 &&

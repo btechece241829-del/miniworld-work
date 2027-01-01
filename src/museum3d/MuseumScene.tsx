@@ -26,7 +26,6 @@ import {
   Play,
   ShieldCheck,
   Disc,
-  Music,
   Moon,
   SlidersHorizontal,
   Sun,
@@ -824,7 +823,7 @@ export function MuseumScene({
   }>(() => ({ ...visitorSync.djState }));
   const [isNearIndoors, setIsNearIndoors] = useState(false);
   const perfEnabled = useMemo(() => isPerfDiagnosticsEnabled(), []);
-  const [isDancing, setIsDancing] = useState(false);
+  const isDancing = false;
   const djPlayingRef = useRef<{ trackId: string; playing: boolean }>({ trackId: '', playing: false });
   const djClockRef = useRef('');
   const musicLibrary = useMusicLibrary();
@@ -2003,7 +2002,6 @@ export function MuseumScene({
               onPlayerPositionUpdate={handlePlayerPosUpdate}
               onTriggerWave={() => setWaveNonce((n) => n + 1)}
               isDancing={isDancing}
-              onToggleDance={() => setIsDancing((d) => !d)}
             />
           </Suspense>
 
@@ -2661,21 +2659,6 @@ export function MuseumScene({
             </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() => setIsDancing((d) => !d)}
-              aria-label="Toggle dance"
-              title="Toggle dance (H)"
-              className={`inline-flex h-7 items-center gap-1 px-2 whitespace-nowrap cursor-pointer ${
-                isDancing
-                  ? 'bg-[#00E5FF]/20 text-[#00E5FF]'
-                  : 'text-[#EAE2D6] hover:bg-[#F5F1E8]/12'
-              }`}
-            >
-              <Music className="h-3.5 w-3.5" aria-hidden="true" />
-              Dance
-            </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
 
