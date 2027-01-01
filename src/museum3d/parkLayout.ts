@@ -9,9 +9,6 @@ export const PARK_PATHS: ParkPath[] = [
   { id: 'wheel-garden-approach', width: 1.6, points: [[-14.3, 67], [-17.1, 65.5], [-20, 65]] },
   { id: 'wheel-platform-approach', width: 1.6, points: [[-35.4, 65], [-37.1, 64.4], [-38.4, 62], [-39.2, 62]] },
   { id: 'wheel-ticket-walk', width: 1.35, points: [[-35.4, 65], [-34.6, 67], [-34.6, 69.4], [-36.1, 70.2]] },
-  { id: 'entrance-garden-link', width: 1.55, points: [[-7.4, 25.0], [-10.8, 34.0], [-13.8, 46.5], [-12.5, 57.0], [-9.5, 61.5]] },
-  { id: 'entrance-festival-link', width: 1.65, points: [[7.4, 25.0], [12.5, 34.5], [21.0, 43.0], [31.0, 53.0], [35.0, 57.8]] },
-  { id: 'ticket-wheel-link', width: 1.45, points: [[-14.2, 91.6], [-22.0, 82.5], [-29.5, 73.5], [-35.4, 65.0], [-39.2, 62.0]] },
 ];
 
 export function parkPathCurve(path: ParkPath) {
@@ -23,7 +20,7 @@ const segments = PARK_PATHS.map(path => {
 });
 
 export function isNearParkPath(x: number, z: number, margin = 0, excludeId?: string): boolean {
-  if (x < -40 - margin || x > 40 + margin || z < 24 - margin || z > 92 + margin) return false;
+  if (x < -40 - margin || x > 21 + margin || z < 57 - margin || z > 79 + margin) return false;
   for (const { id, width, points } of segments) {
     if (id === excludeId) continue;
     const limit = (width / 2 + margin) ** 2;
