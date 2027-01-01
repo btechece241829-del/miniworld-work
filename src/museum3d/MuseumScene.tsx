@@ -2260,7 +2260,7 @@ export function MuseumScene({
       {controlsActive &&
         !isDriving &&
         (activeSocial || outgoingSocial || nearbyVisitor || nearbyCampus || seatedOn || nearbySeat || nearbyArtwork) && (
-          <div className="fixed bottom-40 left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/52 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[108px] xl:bottom-4">
+          <div className="fixed bottom-40 left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/72 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[108px] xl:bottom-24">
             {activeSocial ? (
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
@@ -2539,7 +2539,7 @@ export function MuseumScene({
 
       {/* Transparent Bottom-Left Aligned Controls Card (desktop md+, never overlaps mobile touch controls) */}
       {controlsActive && (
-        <div className="pointer-events-none fixed bottom-4 left-4 z-20 hidden w-[150px] border border-[#F5F1E8]/20 bg-[#12100E]/26 px-3 py-2 text-[#F5F1E8] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)] md:block">
+        <div className="pointer-events-none fixed bottom-4 left-4 z-20 hidden w-[min(220px,calc(100vw-2rem))] border border-[#F5F1E8]/20 bg-[#12100E]/78 px-3 py-2 text-[#F5F1E8] [text-shadow:0_1px_4px_rgba(0,0,0,0.9)] md:block">
           <p className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-[#E6BA8A]">
             {isDriving ? 'Drive Keys' : 'Controls'}
           </p>
@@ -2615,9 +2615,9 @@ export function MuseumScene({
       )}
 
       {controlsActive && !isDriving && (
-        <div className="fixed bottom-4 right-4 z-20 hidden flex-col items-end gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)] md:flex">
+        <div className="fixed bottom-4 right-4 z-20 hidden max-w-[min(720px,calc(100vw-2rem))] flex-col items-stretch gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)] md:flex">
           {/* Row 0: Loyal Puppy Companion Controls — Lucky */}
-          <div className="flex items-center gap-0.5 border border-[#D4A373]/38 bg-[#12100E]/42 p-1 text-[11px] text-[#F5F1E8]">
+          <div className="flex flex-wrap items-center justify-end gap-0.5 border border-[#D4A373]/38 bg-[#12100E]/78 p-1 text-[11px] text-[#F5F1E8]">
             <span className="inline-flex h-7 items-center gap-1.5 px-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#E6BA8A]">
               <PawPrint className="h-3 w-3" aria-hidden="true" />
               Lucky
@@ -2664,7 +2664,8 @@ export function MuseumScene({
           </div>
 
           {/* Row 1: Compact Location Quick Navigation */}
-          <div className="flex items-center gap-0.5 border border-[#F5F1E8]/18 bg-[#12100E]/26 p-1 text-[11px] text-[#F5F1E8]">
+          <div className="flex flex-wrap items-center justify-end gap-0.5 border border-[#F5F1E8]/18 bg-[#12100E]/78 p-1 text-[11px] text-[#F5F1E8]">
+            <span className="mr-1 px-2 font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#A89E90]">Places</span>
             <button
               type="button"
               onClick={teleportToCampus}
@@ -2703,7 +2704,8 @@ export function MuseumScene({
           </div>
 
           {/* Row 2: Compact Audio, Lighting & Graphics Controls */}
-          <div className="flex items-center gap-0.5 border border-[#F5F1E8]/18 bg-[#12100E]/26 p-1 text-[11px] text-[#F5F1E8]">
+          <div className="flex flex-wrap items-center justify-end gap-0.5 border border-[#F5F1E8]/18 bg-[#12100E]/78 p-1 text-[11px] text-[#F5F1E8]">
+            <span className="mr-1 px-2 font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-[#A89E90]">World</span>
             <div className="inline-flex h-7 items-center gap-1.5 px-1.5">
               <button
                 type="button"
