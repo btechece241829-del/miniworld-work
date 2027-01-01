@@ -3,6 +3,7 @@
 
 <VirtualHost *:80>
     ServerName miniworld.local
+    ServerAlias localhost
     ProxyPreserveHost On
     ProxyRequests Off
 
