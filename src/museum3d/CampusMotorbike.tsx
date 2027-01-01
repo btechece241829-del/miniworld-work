@@ -105,13 +105,13 @@ export function CampusMotorbike({ isDriving, vehicleRole, inputActive, onExitVeh
     </group>)}
     {/* Low chassis, sculpted tank and rear fairing */}
     <mesh position={[0, 0.62, -0.02]} castShadow><boxGeometry args={[0.34, 0.28, 1.28]} /><meshStandardMaterial color="#141923" metalness={0.72} roughness={0.25} /></mesh>
-    <mesh position={[0, 0.78, -0.26]} rotation={[0.12, 0, 0]} castShadow><sphereGeometry args={[0.34, 18, 10]} /><meshStandardMaterial color="#d51d42" metalness={0.68} roughness={0.22} /></mesh>
+    <mesh position={[0, 0.78, -0.26]} rotation={[0.12, 0, 0]} scale={[0.78, 0.58, 1.18]} castShadow><sphereGeometry args={[0.34, 18, 10]} /><meshStandardMaterial color="#a90f2f" metalness={0.72} roughness={0.2} /></mesh>
     <mesh position={[0, 0.75, 0.38]} rotation={[-0.08, 0, 0]} castShadow><boxGeometry args={[0.42, 0.16, 0.58]} /><meshStandardMaterial color="#a81232" metalness={0.62} roughness={0.26} /></mesh>
     {/* Two distinct seats for driver and passenger */}
     <mesh position={[0, 0.88, 0.02]} rotation={[-0.08, 0, 0]}><boxGeometry args={[0.38, 0.08, 0.42]} /><meshStandardMaterial color="#080b11" roughness={0.38} /></mesh>
     <mesh position={[0, 0.84, 0.49]} rotation={[-0.1, 0, 0]}><boxGeometry args={[0.38, 0.08, 0.34]} /><meshStandardMaterial color="#111622" roughness={0.4} /></mesh>
     {/* Front aerodynamic fairing, windscreen, mirrors and headlamp */}
-    <mesh position={[0, 0.86, -0.62]} rotation={[0.18, 0, 0]} castShadow><coneGeometry args={[0.3, 0.62, 16, 1, false, 0, Math.PI * 2]} /><meshStandardMaterial color="#bf1739" metalness={0.66} roughness={0.2} /></mesh>
+    <mesh position={[0, 0.86, -0.62]} rotation={[0.18, 0, 0]} scale={[0.78, 0.72, 0.86]} castShadow><coneGeometry args={[0.3, 0.62, 16, 1, false, 0, Math.PI * 2]} /><meshStandardMaterial color="#a90f2f" metalness={0.7} roughness={0.2} /></mesh>
     <mesh position={[0, 1.12, -0.67]} rotation={[0.28, 0, 0]}><boxGeometry args={[0.32, 0.2, 0.05]} /><meshStandardMaterial color="#1a2738" transparent opacity={0.72} metalness={0.35} roughness={0.18} /></mesh>
     <mesh position={[0, 0.98, -0.92]}><boxGeometry args={[0.2, 0.08, 0.04]} /><meshStandardMaterial color="#e9f4ff" emissive="#9ccaff" emissiveIntensity={2.1} /></mesh>
     <mesh position={[0, 0.98, 0.72]}><boxGeometry args={[0.24, 0.055, 0.035]} /><meshStandardMaterial color="#ff294c" emissive="#ff294c" emissiveIntensity={1.4} /></mesh>
