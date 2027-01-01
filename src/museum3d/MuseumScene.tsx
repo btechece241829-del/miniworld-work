@@ -124,8 +124,6 @@ const OUTDOOR_QUICK_PLACES = [
   { id: 'dj-stage', label: 'DJ Stage', title: 'Festival Stage', pos: [44, 0, 58.4] as [number, number, number], yaw: Math.PI },
   { id: 'wheel', label: 'Wheel', title: 'Observation Wheel', pos: [-42.2, 0, 68] as [number, number, number], yaw: 0 },
   { id: 'garden', label: 'Garden', title: 'Sculpture Garden', pos: [-9.5, 0, 61.5] as [number, number, number], yaw: 0.35 },
-  { id: 'tickets', label: 'Tickets', title: 'Ticket Pavilion', pos: [-11.5, 0, 92.2] as [number, number, number], yaw: -Math.PI * 0.38 },
-  { id: 'parking', label: 'Parking', title: 'Parking Plaza', pos: [8, 0, 101] as [number, number, number], yaw: Math.PI },
 ] as const;
 
 function loadStoredTicket(): MuseumTicket | null {
