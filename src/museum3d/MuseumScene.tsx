@@ -2615,7 +2615,7 @@ export function MuseumScene({
       )}
 
       {controlsActive && !isDriving && (
-        <div className="hud-controls fixed bottom-4 right-4 z-20 hidden max-w-[min(720px,calc(100vw-2rem))] flex-col items-stretch gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)] md:flex">
+        <div className="hud-controls fixed bottom-4 right-4 z-20 flex max-w-[min(720px,calc(100vw-2rem))] flex-col items-stretch gap-1.5 [text-shadow:0_1px_3px_rgba(0,0,0,0.88)]">
           {/* Row 0: Loyal Puppy Companion Controls — Lucky */}
           <div className="flex flex-wrap items-center justify-end gap-0.5 border border-[#D4A373]/38 bg-[#12100E]/18 p-1 text-[11px] text-[#F5F1E8]">
             <span className="inline-flex h-7 items-center gap-1.5 px-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#E6BA8A]">
