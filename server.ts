@@ -654,7 +654,7 @@ async function startServer() {
   const server = http.createServer(app);
   // Keep one predictable local entry point. Apache can proxy this same
   // listener to http://localhost, while `npm run dev` adds Vite hot reload.
-  const port = Number(process.env.PORT) || 3191;
+  const port = Number(process.env.PORT) || 3188;
   const isProd = process.env.NODE_ENV === 'production';
 
   app.get('/api/health', (_req, res) => {

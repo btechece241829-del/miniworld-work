@@ -2260,7 +2260,7 @@ export function MuseumScene({
       {controlsActive &&
         !isDriving &&
         (activeSocial || outgoingSocial || nearbyVisitor || nearbyCampus || seatedOn || nearbySeat || nearbyArtwork) && (
-          <div className="fixed bottom-40 left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/72 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[108px] xl:bottom-24">
+          <div className="fixed bottom-[150px] left-1/2 z-40 flex max-w-[94vw] -translate-x-1/2 flex-col gap-2 border border-[#F5F1E8]/26 bg-[#12100E]/86 px-3.5 py-2 text-[#F5F1E8] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] md:bottom-[150px] xl:bottom-[154px]">
             {activeSocial ? (
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">

@@ -13,9 +13,9 @@ From the project folder, run:
     npm run build
     npm start
 
-The server uses port 3191 by default. Run `npm run dev` during development; it serves the frontend through Vite middleware with hot reload, so edits appear in the same browser tab without a rebuild or port change. The production launcher serves the built frontend from dist.
+Run `npm run dev` during development; it serves the frontend through Vite middleware with hot reload, so edits appear in the same browser tab without a rebuild or port change. The production launcher serves the built frontend from dist.
 
-When Apache is enabled with `apache/miniworld.conf.example`, open `http://localhost`. Apache proxies that no-port URL to the same hot-reload listener and forwards `/ws/` for multiplayer. The `3191` port is then internal; visitors do not need to change the browser URL.
+When Apache is enabled with `apache/miniworld.conf.example`, open `http://localhost`. Apache proxies that no-port URL to the same listener and forwards `/ws/` for multiplayer. The backend listener is internal; visitors do not need to change the browser URL.
 
 Copy .env.example to .env if you need the optional application settings. Fill in the values for your deployment. Keep .env and the storage folder out of Git.
 
