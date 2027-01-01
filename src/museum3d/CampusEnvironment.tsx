@@ -46,7 +46,6 @@ import {
   createRoadAsphaltPBR,
   createRoadSignTexture,
   createTrafficSignTexture,
-  createTwilightSkyTexture,
 } from './campusTextures';
 import { createContactShadowMap } from './textures';
 import { ScanOutcome } from '../types/campus';
@@ -917,7 +916,6 @@ export const CampusEnvironment = memo(function CampusEnvironment({
     const parkPbr = createParkingAsphaltPBR(lockedAnisotropy);
     const plazaPbr = createPlazaStonePBR(10, 6, lockedAnisotropy);
     const grassTex = createParkGrassTexture(34, 34);
-    const skyTex = createTwilightSkyTexture();
     const shadowTex = createContactShadowMap();
 
     const mainRoadGeo = buildRoadRibbonGeometry(AVENUE_CURVE, ROAD_WIDTH, 110, 0.015, 0, 11);
@@ -966,7 +964,6 @@ export const CampusEnvironment = memo(function CampusEnvironment({
       parkPbr,
       plazaPbr,
       grassTex,
-      skyTex,
       shadowTex,
       mainRoadGeo,
       returnRoadGeo,
@@ -994,7 +991,6 @@ export const CampusEnvironment = memo(function CampusEnvironment({
       assets.parkPbr.dispose();
       assets.plazaPbr.dispose();
       assets.grassTex.dispose();
-      assets.skyTex.dispose();
       assets.shadowTex.dispose();
       assets.mainRoadGeo.dispose();
       assets.returnRoadGeo.dispose();
@@ -1018,14 +1014,6 @@ export const CampusEnvironment = memo(function CampusEnvironment({
 
   return (
     <group>
-      {/* Evening Twilight Gradient Sky Dome (zero fog/cloud inside museum) */}
-      <mesh position={[0, 0, 0]} frustumCulled={false}>
-        {/* Oversized, depth-disabled dome prevents a curved near-surface edge from
-            appearing as a black cloud when the camera is turned toward the wheel. */}
-        <sphereGeometry args={[600, 32, 20]} />
-        <meshBasicMaterial map={assets.skyTex} side={THREE.BackSide} depthWrite={false} depthTest={false} />
-      </mesh>
-
       {/* Continuous Parkland Grounds (260m x 260m, eliminates floating void) */}
       <mesh position={[0, -0.025, 24]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[260, 260]} />

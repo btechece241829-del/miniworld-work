@@ -32,6 +32,10 @@ Create a recoverable storage backup at any time with `npm run backup`. Set
 `MINIWORLD_BACKUP_DIR` to choose a separate backup location. Backups contain the
 persistent gallery, admin state, and music library; keep them outside the Git repository.
 
+The 3D campus sky now has an automatic day/night cycle. Use the `Sky Auto` control
+in the bottom toolbar to cycle between automatic time, fixed daylight, and fixed night
+for demonstrations or screenshots.
+
 ## Verification
 
 The TypeScript check and Vite production build passed locally. The production server returned HTTP 200 for the homepage, a built JavaScript asset, /api/health and /api/gallery. A local WebSocket connection opened successfully.

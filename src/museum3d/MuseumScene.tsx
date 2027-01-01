@@ -28,7 +28,9 @@ import {
   ShieldCheck,
   Disc,
   Music,
+  Moon,
   SlidersHorizontal,
+  Sun,
   Ticket,
   Volume2,
   VolumeX,
@@ -80,6 +82,7 @@ import {
 } from './graphicsQuality';
 import { MuseumArchitecture } from './MuseumArchitecture';
 import { CampusEnvironment } from './CampusEnvironment';
+import { DayNightSystem, type DayNightMode } from './DayNightSystem';
 import { CampusVehicle } from './CampusVehicle';
 import { MuseumNPCs } from './MuseumNPCs';
 import { ArtworkExhibits } from './ArtworkExhibits';
@@ -717,6 +720,9 @@ export function MuseumScene({
     };
   }, [hwCaps]);
   const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const hemisphereLightRef = useRef<THREE.HemisphereLight | null>(null);
+  const fillLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const [dayNightMode, setDayNightMode] = useState<DayNightMode>('auto');
 
   const [qualityTier, setQualityTier] = useState<GraphicsTier>('auto');
   const [autoTierOverride, setAutoTierOverride] = useState<ResolvedGraphicsTier | null>(null);
@@ -748,6 +754,10 @@ export function MuseumScene({
       const idx = GRAPHICS_TIER_CYCLE.indexOf(prev);
       return GRAPHICS_TIER_CYCLE[(idx + 1) % GRAPHICS_TIER_CYCLE.length];
     });
+  };
+
+  const cycleDayNight = () => {
+    setDayNightMode((current) => (current === 'auto' ? 'day' : current === 'day' ? 'night' : 'auto'));
   };
 
   // --- Campus, Ticketing, Vehicle & Verification State Machine ---
@@ -1750,6 +1760,13 @@ export function MuseumScene({
         >
           <color attach="background" args={[bgColor]} />
 
+          <DayNightSystem
+            mode={dayNightMode}
+            sunRef={dirLightRef}
+            hemisphereRef={hemisphereLightRef}
+            fillRef={fillLightRef}
+          />
+
           {/* Hysteresis-governed adaptive DPR, tier fallback/recovery & shadow cadence */}
           <AdaptiveQualityController
             quality={quality}
@@ -1814,7 +1831,7 @@ export function MuseumScene({
           </Environment>
 
           {/* Warm/Cool Balanced Evening Vault Lighting Rig */}
-          <hemisphereLight args={['#8CA8CF', '#2E251B', 0.54]} />
+          <hemisphereLight ref={hemisphereLightRef} args={['#8CA8CF', '#2E251B', 0.54]} />
 
           {/* Raking twilight skylight key casting crisp soft architectural shadows (session-stable shadow map) */}
           <directionalLight
@@ -1836,7 +1853,7 @@ export function MuseumScene({
           />
 
           {/* Subtle cool twilight fill from opposite azimuth */}
-          <directionalLight position={[-18, 18, -14]} intensity={0.34} color="#9BB6DC" />
+          <directionalLight ref={fillLightRef} position={[-18, 18, -14]} intensity={0.34} color="#9BB6DC" />
 
           {/* Studio RectAreaLight softboxes (permanently mounted on capable GPUs; intensity toggled in place) */}
           {sessionBudgets.allocateSoftboxes && (
@@ -2809,6 +2826,19 @@ export function MuseumScene({
             >
               <Lamp className="h-3.5 w-3.5" />
               {settings.showSpotlights ? 'Lights' : 'Dim'}
+            </button>
+
+            <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={cycleDayNight}
+              title={`Sky: ${dayNightMode === 'auto' ? 'Auto day/night' : dayNightMode === 'day' ? 'Daylight' : 'Night'}`}
+              aria-label="Cycle day and night sky"
+              className="inline-flex h-7 items-center gap-1 px-2 text-[#EAE2D6] hover:bg-[#F5F1E8]/12 whitespace-nowrap cursor-pointer"
+            >
+              {dayNightMode === 'night' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+              {dayNightMode === 'auto' ? 'Sky Auto' : dayNightMode === 'day' ? 'Day' : 'Night'}
             </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
