@@ -23,8 +23,13 @@ import {
 import { VehicleTelemetry } from '../types/campus';
 import { VehicleSeatRole } from '../types/visitor';
 import { visitorSync } from '../lib/visitorSync';
+import {
+  CAMERA_WORLD_COLLIDERS,
+  type ThirdPersonCameraRigState,
+} from './ThirdPersonCameraController';
 
 interface CampusVehicleProps {
+  cameraRigRef: React.MutableRefObject<ThirdPersonCameraRigState>;
   isDriving: boolean;
   vehicleRole?: VehicleSeatRole;
   remoteDriverPresent?: boolean;
@@ -48,9 +53,6 @@ const BRAKE_DECEL = 19.5;
 const COAST_DRAG = 4.6;
 const MAX_STEER_ANGLE = 0.56;
 
-const _chaseIdeal = new THREE.Vector3();
-const _chaseLook = new THREE.Vector3();
-const _camFwd = new THREE.Vector3();
 const _smokeDummy = new THREE.Object3D();
 const _skidDummy = new THREE.Object3D();
 const ALL_VEHICLE_COLLIDERS = [...CAMPUS_STATIC_COLLIDERS, ...VEHICLE_EXTRA_COLLIDERS];
@@ -239,6 +241,7 @@ function pushOutOfBox(
  * smooth third-person chase camera, and campus collision detection.
  */
 export function CampusVehicle({
+  cameraRigRef,
   isDriving,
   vehicleRole = 'none',
   remoteDriverPresent = false,
@@ -252,7 +255,7 @@ export function CampusVehicle({
   onTelemetryChange,
   resetNonce = 0,
 }: CampusVehicleProps) {
-  const { camera, gl } = useThree();
+  const { camera } = useThree();
 
   const carGroupRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
@@ -342,14 +345,6 @@ export function CampusVehicle({
     };
   }, [driftAssets]);
 
-  // Third-person driving chase camera refs
-  const orbitYawOffsetRef = useRef(0);
-  const orbitPitchRef = useRef(0.24);
-  const lastDragTimeRef = useRef(-10);
-  const camPosRef = useRef(new THREE.Vector3());
-  const camLookRef = useRef(new THREE.Vector3());
-  const camInitRef = useRef(false);
-
   const keysRef = useRef<Record<string, boolean>>({});
   const brakeLightMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const revLightMatRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -375,7 +370,6 @@ export function CampusVehicle({
     if (driftOutRef) driftOutRef.current = 0;
     wheelSpinRef.current = 0;
     arrivedFiredRef.current = false;
-    camInitRef.current = false;
     lastSkidLeftRef.current.valid = false;
     lastSkidRightRef.current.valid = false;
     for (const p of smokePoolRef.current) p.active = false;
@@ -392,13 +386,8 @@ export function CampusVehicle({
     onVehiclePosUpdate(posRef.current.x, posRef.current.z, yawRef.current);
   }, [onVehiclePosUpdate]);
 
-  // Keyboard & mouse-look handlers while driving
+  // Driving keys are separate from the shared camera input.
   useEffect(() => {
-    const dom = gl.domElement;
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -425,7 +414,6 @@ export function CampusVehicle({
           driftIntensityRef.current = 0;
           if (driftOutRef) driftOutRef.current = 0;
         }
-        camInitRef.current = false;
         keysRef.current['KeyE'] = false;
         onExitVehicle(exitPos, yawRef.current);
       } else if (e.code === 'KeyL' && vehicleRole === 'driver') {
@@ -437,49 +425,19 @@ export function CampusVehicle({
       keysRef.current[e.code] = false;
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (!isDriving || !inputActive) return;
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!isDriving || !inputActive || !dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      orbitYawOffsetRef.current -= dx * 0.0046;
-      orbitPitchRef.current = THREE.MathUtils.clamp(orbitPitchRef.current + dy * 0.0034, 0.08, 0.65);
-      lastDragTimeRef.current = performance.now() * 0.001;
-    };
-
-    const onPointerUp = () => {
-      dragging = false;
-    };
-
     const onBlur = () => {
       keysRef.current = {};
-      dragging = false;
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
-    dom.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [isDriving, vehicleRole, inputActive, gl, onExitVehicle, driftOutRef]);
+  }, [isDriving, vehicleRole, inputActive, onExitVehicle, driftOutRef]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(0.05, Math.max(0.001, rawDelta));
@@ -937,57 +895,27 @@ export function CampusVehicle({
       }
     }
 
-    // Cinematic third-person chase camera while driving (lags into drift slip angle for drama)
+    // Publish the vehicle camera intent for the scene-level camera controller.
     if (isDriving) {
-      const nowSec = performance.now() * 0.001;
-      if (nowSec - lastDragTimeRef.current > 1.8) {
-        orbitYawOffsetRef.current = THREE.MathUtils.damp(orbitYawOffsetRef.current, 0, 2.2, dt);
-      }
-
-      const camYaw = yawRef.current - slip * 0.46 + orbitYawOffsetRef.current;
-      const dist = 6.2 + Math.min(1.5, Math.abs(speed) * 0.065) + driftIntensity * 0.65;
-      const height = 1.95 + Math.sin(orbitPitchRef.current) * 2.1 + driftIntensity * 0.16;
-
-      _chaseIdeal.set(
-        posRef.current.x + Math.sin(camYaw) * dist,
-        Math.max(1.2, height),
-        posRef.current.z + Math.cos(camYaw) * dist
+      const rig = cameraRigRef.current;
+      const speedRatio = Math.min(1, Math.abs(speed) / MAX_SPEED_FWD);
+      const pitch = THREE.MathUtils.clamp(rig.pitch, -0.3, 0.75);
+      rig.mode = 'car';
+      rig.followYaw = yawRef.current;
+      const cameraYaw = rig.followYaw + rig.orbitYawOffset;
+      const distance = rig.zoom.car + speedRatio * 0.7 + driftIntensity * 0.45;
+      const horizontalDistance = Math.cos(pitch) * distance;
+      rig.pivot.set(posRef.current.x, 1.32, posRef.current.z);
+      rig.desiredPosition.set(
+        posRef.current.x + Math.sin(cameraYaw) * horizontalDistance,
+        1.32 + Math.sin(pitch) * distance,
+        posRef.current.z + Math.cos(cameraYaw) * horizontalDistance
       );
-      _chaseLook.set(
-        posRef.current.x + fwdX * 3.2 - Math.sin(velYawNow) * driftIntensity * 1.1,
-        1.08,
-        posRef.current.z + fwdZ * 3.2 - Math.cos(velYawNow) * driftIntensity * 1.1
-      );
-
-      if (!camInitRef.current) {
-        orbitYawOffsetRef.current = 0;
-        orbitPitchRef.current = 0.24;
-        if (camera.position.distanceToSquared(_chaseIdeal) > 900) {
-          camPosRef.current.copy(_chaseIdeal);
-          camLookRef.current.copy(_chaseLook);
-        } else {
-          camPosRef.current.copy(camera.position);
-          camera.getWorldDirection(_camFwd);
-          camLookRef.current.copy(camera.position).addScaledVector(_camFwd, 6);
-        }
-        camInitRef.current = true;
-      }
-
-      const camAlpha = 1 - Math.exp(-(driftIntensity > 0.2 ? 6.8 : 8.5) * dt);
-      camPosRef.current.lerp(_chaseIdeal, camAlpha);
-      camLookRef.current.lerp(_chaseLook, 1 - Math.exp(-10 * dt));
-
-      camera.position.copy(camPosRef.current);
-      camera.lookAt(camLookRef.current);
-
-      const pCam = camera as THREE.PerspectiveCamera;
-      if (pCam.isPerspectiveCamera) {
-        const targetFov = 50 + Math.min(8.5, Math.abs(speed) * 0.45) + driftIntensity * 4.0;
-        if (Math.abs(pCam.fov - targetFov) > 0.02) {
-          pCam.fov = THREE.MathUtils.damp(pCam.fov, targetFov, 4.5, dt);
-          pCam.updateProjectionMatrix();
-        }
-      }
+      rig.lookTarget.set(posRef.current.x + fwdX * 2.2, 1.16, posRef.current.z + fwdZ * 2.2);
+      rig.colliders = CAMERA_WORLD_COLLIDERS;
+      rig.fixedPose = false;
+      rig.fov = 50 + Math.min(8.5, Math.abs(speed) * 0.45) + driftIntensity * 2.5;
+      rig.ready = true;
 
       // Check arrival at Museum Porte-Cochère drop-off lane
       if (

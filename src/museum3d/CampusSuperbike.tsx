@@ -1,25 +1,59 @@
-import { useEffect, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef, type RefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMPUS_BOUNDS, CAMPUS_STATIC_COLLIDERS } from './campusLayout';
 import { PanigaleSuperbikeModel } from './PanigaleSuperbikeModel';
+import { stepSuperbikePhysics, SUPERBIKE_WHEEL_RADIUS } from './superbikePhysics';
 import { VehicleTelemetry } from '../types/campus';
 import { VehicleSeatRole } from '../types/visitor';
 import { visitorSync } from '../lib/visitorSync';
+import {
+  CAMERA_WORLD_COLLIDERS,
+  type ThirdPersonCameraRigState,
+} from './ThirdPersonCameraController';
 
 interface Props {
+  cameraRigRef: React.MutableRefObject<ThirdPersonCameraRigState>;
   isDriving: boolean;
   vehicleRole: VehicleSeatRole;
   inputActive: boolean;
-  onExitVehicle: (exitPos: THREE.Vector3, exitYaw: number) => void;
+  onExitVehicle: (
+    exitPos: THREE.Vector3,
+    exitYaw: number,
+    bikeWorldTransform?: { x: number; z: number; yaw: number }
+  ) => void;
   onVehiclePosUpdate: (x: number, z: number, yaw: number) => void;
   onTelemetryChange: (tel: VehicleTelemetry) => void;
+  riderSeatAnchorRef: RefObject<THREE.Group | null>;
   resetNonce?: number;
 }
 
 const SPAWN = { x: 12.5, z: 98.5, yaw: 0 };
-const MAX_SPEED = 16;
 const BIKE_RADIUS = 1.2;
+const CONTROL_CODES = new Set([
+  'KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD',
+  'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
+]);
+
+function getWorldTransform(
+  object: THREE.Object3D | null,
+  fallback: { x: number; z: number; yaw: number }
+) {
+  if (!object) return fallback;
+  object.updateWorldMatrix(true, false);
+  const worldPosition = object.getWorldPosition(new THREE.Vector3());
+  const worldQuaternion = object.getWorldQuaternion(new THREE.Quaternion());
+  const worldYaw = new THREE.Euler().setFromQuaternion(worldQuaternion, 'YXZ').y;
+  return { x: worldPosition.x, z: worldPosition.z, yaw: worldYaw };
+}
+
+function isInteractiveTarget(target: EventTarget | null) {
+  const element = target as HTMLElement | null;
+  return Boolean(
+    element?.isContentEditable ||
+    element?.closest('input, textarea, select, button, a, [role="button"], [role="textbox"], [data-no-game-input]')
+  );
+}
 
 function isBlocked(x: number, z: number) {
   if (
@@ -37,15 +71,16 @@ function isBlocked(x: number, z: number) {
 }
 
 export function CampusSuperbike({
+  cameraRigRef,
   isDriving,
   vehicleRole,
   inputActive,
   onExitVehicle,
   onVehiclePosUpdate,
   onTelemetryChange,
+  riderSeatAnchorRef,
   resetNonce = 0,
 }: Props) {
-  const { camera } = useThree();
   const rootRef = useRef<THREE.Group>(null);
   const positionRef = useRef(new THREE.Vector3(SPAWN.x, 0, SPAWN.z));
   const yawRef = useRef(SPAWN.yaw);
@@ -57,6 +92,8 @@ export function CampusSuperbike({
   const engineOnRef = useRef(false);
   const keysRef = useRef<Record<string, boolean>>({});
   const lastTelemetryRef = useRef(0);
+  const parkedWorldTransformRef = useRef<{ x: number; z: number; yaw: number } | null>(null);
+  const remoteDriverRef = useRef(false);
 
   useEffect(() => {
     if (resetNonce <= 0) return;
@@ -83,43 +120,60 @@ export function CampusSuperbike({
   }, [isDriving, vehicleRole]);
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.tagName === 'SELECT') return;
-      keysRef.current[event.code] = true;
-      if (!isDriving || !inputActive) return;
+    keysRef.current = {};
+  }, [isDriving, inputActive, vehicleRole]);
 
-      if (event.code === 'Space') {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isInteractiveTarget(event.target)) return;
+      if (event.code === 'KeyE' && isDriving && inputActive && !event.repeat) {
         event.preventDefault();
-      } else if (event.code === 'KeyE') {
-        event.preventDefault();
-        const side = vehicleRole === 'passenger' ? 1 : -1;
-        const rightX = Math.cos(yawRef.current);
-        const rightZ = -Math.sin(yawRef.current);
         if (vehicleRole === 'driver') {
           speedRef.current = 0;
           steeringRef.current = 0;
           brakeOnRef.current = false;
           engineOnRef.current = false;
         }
+        keysRef.current = {};
+        const bikeTransform = getWorldTransform(rootRef.current, {
+          x: positionRef.current.x,
+          z: positionRef.current.z,
+          yaw: yawRef.current,
+        });
+        if (vehicleRole === 'driver') parkedWorldTransformRef.current = bikeTransform;
+        const side = vehicleRole === 'passenger' ? 1 : -1;
+        const rightX = Math.cos(bikeTransform.yaw);
+        const rightZ = -Math.sin(bikeTransform.yaw);
         onExitVehicle(
           new THREE.Vector3(
-            positionRef.current.x + side * rightX * 1.35,
+            bikeTransform.x + side * rightX * 1.35,
             0,
-            positionRef.current.z + side * rightZ * 1.35
+            bikeTransform.z + side * rightZ * 1.35
           ),
-          yawRef.current
+          bikeTransform.yaw,
+          vehicleRole === 'driver' ? bikeTransform : undefined
         );
-        keysRef.current[event.code] = false;
-      } else if (event.code === 'KeyL' && vehicleRole === 'driver') {
+        return;
+      }
+
+      if (!isDriving || !inputActive || vehicleRole !== 'driver') return;
+      if (CONTROL_CODES.has(event.code)) {
+        keysRef.current[event.code] = true;
+        event.preventDefault();
+      }
+      if (event.repeat) return;
+
+      if (event.code === 'KeyL') {
         event.preventDefault();
         headlightsOnRef.current = !headlightsOnRef.current;
-      } else if (event.code === 'KeyR' && vehicleRole === 'driver') {
+      } else if (event.code === 'KeyR') {
         event.preventDefault();
         engineOnRef.current = !engineOnRef.current;
       }
     };
-    const onKeyUp = (event: KeyboardEvent) => { keysRef.current[event.code] = false; };
+    const onKeyUp = (event: KeyboardEvent) => {
+      keysRef.current[event.code] = false;
+    };
     const onBlur = () => { keysRef.current = {}; };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -129,43 +183,68 @@ export function CampusSuperbike({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [inputActive, isDriving, onExitVehicle, vehicleRole]);
+    }, [inputActive, isDriving, onExitVehicle, vehicleRole]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(0.05, Math.max(0.001, rawDelta));
     const localDriverRole = isDriving && vehicleRole === 'driver';
     const localDriver = localDriverRole && inputActive;
     const remoteDriver = Boolean(visitorSync.bikeState.driverId && !localDriverRole);
+    if (remoteDriver || localDriverRole) parkedWorldTransformRef.current = null;
+    if (!remoteDriver && !localDriverRole && parkedWorldTransformRef.current) {
+      const parked = parkedWorldTransformRef.current;
+      positionRef.current.set(parked.x, 0, parked.z);
+      yawRef.current = parked.yaw;
+      parkedWorldTransformRef.current = null;
+    }
+    if (!remoteDriver && remoteDriverRef.current) {
+      const parked = parkedWorldTransformRef.current ?? {
+        x: visitorSync.bikeState.x,
+        z: visitorSync.bikeState.z,
+        yaw: visitorSync.bikeState.yaw,
+      };
+      positionRef.current.set(parked.x, 0, parked.z);
+      yawRef.current = parked.yaw;
+      speedRef.current = 0;
+      steeringRef.current = 0;
+      brakeOnRef.current = false;
+      parkedWorldTransformRef.current = null;
+    }
+    remoteDriverRef.current = remoteDriver;
     if (!localDriverRole) engineOnRef.current = remoteDriver;
 
     const oldX = positionRef.current.x;
     const oldZ = positionRef.current.z;
 
-    if (localDriver) {
-      const keys = keysRef.current;
-      const throttle = engineOnRef.current && (keys.KeyW || keys.ArrowUp) ? 1 : 0;
-      const braking = Boolean(keys.KeyS || keys.ArrowDown || keys.Space);
-      const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-      brakeOnRef.current = braking && Math.abs(speedRef.current) > 0.2;
-      steeringRef.current = THREE.MathUtils.damp(steeringRef.current, steer * 0.38, 9, dt);
-      const targetSpeed = braking ? 0 : throttle * MAX_SPEED;
-      speedRef.current = THREE.MathUtils.damp(
-        speedRef.current,
-        targetSpeed,
-        braking ? 12 : throttle ? 3.6 : 7.5,
-        dt
+    if (localDriverRole) {
+      const keys = localDriver ? keysRef.current : {};
+      const next = stepSuperbikePhysics(
+        {
+          x: positionRef.current.x,
+          z: positionRef.current.z,
+          yaw: yawRef.current,
+          speed: speedRef.current,
+          steering: steeringRef.current,
+          wheelRotation: wheelRotationRef.current,
+          brakeOn: brakeOnRef.current,
+        },
+        {
+          accelerate: Boolean(keys.KeyW || keys.ArrowUp),
+          reverse: Boolean(keys.KeyS || keys.ArrowDown),
+          steer: Number(Boolean(keys.KeyA || keys.ArrowLeft)) - Number(Boolean(keys.KeyD || keys.ArrowRight)),
+          emergencyBrake: Boolean(keys.Space),
+          boost: Boolean(keys.ShiftLeft || keys.ShiftRight),
+          engineOn: engineOnRef.current,
+        },
+        dt,
+        isBlocked
       );
-      const speedFraction = Math.min(1, Math.abs(speedRef.current) / 2);
-      const turnRate =
-        steeringRef.current *
-        (0.9 + Math.min(1, Math.abs(speedRef.current) / MAX_SPEED) * 1.6) *
-        speedFraction;
-      yawRef.current += turnRate * dt * Math.sign(speedRef.current);
-
-      const nextX = positionRef.current.x - Math.sin(yawRef.current) * speedRef.current * dt;
-      const nextZ = positionRef.current.z - Math.cos(yawRef.current) * speedRef.current * dt;
-      if (!isBlocked(nextX, nextZ)) positionRef.current.set(nextX, 0, nextZ);
-      else speedRef.current *= 0.25;
+      positionRef.current.set(next.x, 0, next.z);
+      yawRef.current = next.yaw;
+      speedRef.current = next.speed;
+      steeringRef.current = next.steering;
+      wheelRotationRef.current = next.wheelRotation;
+      brakeOnRef.current = next.brakeOn;
       visitorSync.sendBikeSync({
         x: positionRef.current.x,
         z: positionRef.current.z,
@@ -186,15 +265,25 @@ export function CampusSuperbike({
       yawRef.current += yawDelta * alpha;
       speedRef.current = THREE.MathUtils.lerp(speedRef.current, target.speed, alpha);
       steeringRef.current = THREE.MathUtils.lerp(steeringRef.current, target.steer, alpha);
-      brakeOnRef.current = target.speed < speedRef.current - 0.08;
+      brakeOnRef.current =
+        Math.abs(target.speed) < Math.abs(speedRef.current) - 0.08 ||
+        target.speed * speedRef.current < -0.08;
+    } else {
+      speedRef.current = THREE.MathUtils.damp(speedRef.current, 0, 7.5, dt);
+      steeringRef.current = THREE.MathUtils.damp(steeringRef.current, 0, 8, dt);
+      brakeOnRef.current = false;
     }
 
-    wheelRotationRef.current -=
-      Math.hypot(positionRef.current.x - oldX, positionRef.current.z - oldZ) *
-      Math.sign(speedRef.current || 1) / 0.34;
+    if (remoteDriver) {
+      wheelRotationRef.current +=
+        Math.hypot(positionRef.current.x - oldX, positionRef.current.z - oldZ) *
+        Math.sign(speedRef.current || 1) /
+        SUPERBIKE_WHEEL_RADIUS;
+    }
     if (rootRef.current) {
       rootRef.current.position.copy(positionRef.current);
       rootRef.current.rotation.y = yawRef.current;
+      rootRef.current.updateMatrixWorld(true);
     }
     onVehiclePosUpdate(positionRef.current.x, positionRef.current.z, yawRef.current);
 
@@ -202,19 +291,31 @@ export function CampusSuperbike({
       lastTelemetryRef.current = state.clock.elapsedTime;
       onTelemetryChange({
         speedKmh: Math.round(Math.abs(speedRef.current) * 3.6),
-        gear: engineOnRef.current && speedRef.current > 0.2 ? 'D' : 'P',
+        gear: speedRef.current < -0.2 ? 'R' : engineOnRef.current && speedRef.current > 0.2 ? 'D' : 'P',
         headlightsOn: headlightsOnRef.current,
       });
     }
 
-    if (isDriving && vehicleRole === 'driver') {
-      const followCameraPosition = new THREE.Vector3(
-        positionRef.current.x + Math.sin(yawRef.current) * 5.8,
-        3.1,
-        positionRef.current.z + Math.cos(yawRef.current) * 5.8
+    if (isDriving && vehicleRole !== 'none') {
+      const speedRatio = Math.min(1, Math.abs(speedRef.current) / 22);
+      const rig = cameraRigRef.current;
+      const pitch = THREE.MathUtils.clamp(rig.pitch, -0.3, 0.8);
+      const distance = rig.zoom.motorcycle + speedRatio * 0.65;
+      const horizontalDistance = Math.cos(pitch) * distance;
+      rig.mode = 'motorcycle';
+      rig.followYaw = yawRef.current;
+      const cameraYaw = rig.followYaw + rig.orbitYawOffset;
+      rig.pivot.set(positionRef.current.x, 1.42, positionRef.current.z);
+      rig.desiredPosition.set(
+        positionRef.current.x + Math.sin(cameraYaw) * horizontalDistance,
+        1.42 + Math.sin(pitch) * distance,
+        positionRef.current.z + Math.cos(cameraYaw) * horizontalDistance
       );
-      camera.position.lerp(followCameraPosition, 1 - Math.exp(-5 * dt));
-      camera.lookAt(positionRef.current.x, 1, positionRef.current.z);
+      rig.lookTarget.set(positionRef.current.x, 1.3, positionRef.current.z);
+      rig.colliders = CAMERA_WORLD_COLLIDERS;
+      rig.fixedPose = false;
+      rig.fov = 52 + speedRatio * 3;
+      rig.ready = true;
     }
   });
 
@@ -229,6 +330,11 @@ export function CampusSuperbike({
   return (
     <group ref={rootRef} position={[SPAWN.x, 0, SPAWN.z]}>
       <PanigaleSuperbikeModel motion={motion} />
+      <group
+        ref={riderSeatAnchorRef}
+        name="riderSeatAnchor"
+        position={[0, 0.87, vehicleRole === 'passenger' ? 0.48 : 0.22]}
+      />
     </group>
   );
 }

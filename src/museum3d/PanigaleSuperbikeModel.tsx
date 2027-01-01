@@ -112,30 +112,79 @@ function SpokeInstances() {
 
 function Wheel({ rubber, roughness, rear = false }: { rubber: THREE.Texture; roughness: THREE.Texture; rear?: boolean }) {
   return (
-    <group rotation={[0, Math.PI / 2, 0]}>
-      <mesh castShadow receiveShadow>
+    <group
+      name={rear ? 'rearWheel' : 'frontWheel'}
+      rotation={[0, Math.PI / 2, 0]}
+      scale={[1, 1, rear ? 1.28 : 1]}
+    >
+      <mesh name={rear ? 'rearTyre' : 'frontTyre'} castShadow receiveShadow>
         <torusGeometry args={[0.34, 0.072, 18, 48]} />
         <meshStandardMaterial map={rubber} roughnessMap={roughness} color="#777a7e" roughness={0.88} metalness={0.02} />
       </mesh>
-      <mesh>
-        <torusGeometry args={[0.265, 0.018, 10, 40]} />
-        <meshStandardMaterial color="#68727e" roughness={0.2} metalness={0.94} />
-      </mesh>
-      <mesh>
-        <torusGeometry args={[0.205, 0.012, 8, 36]} />
-        <meshStandardMaterial color="#c0c8d0" roughness={0.18} metalness={0.96} />
-      </mesh>
-      <SpokeInstances />
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.074, 0.074, 0.022, 24]} />
-        <meshStandardMaterial color="#7b8794" roughness={0.2} metalness={0.94} />
-      </mesh>
+      <group name={rear ? 'rearRim' : 'frontRim'}>
+        <mesh>
+          <torusGeometry args={[0.265, 0.018, 10, 40]} />
+          <meshStandardMaterial color="#68727e" roughness={0.2} metalness={0.94} />
+        </mesh>
+        <mesh>
+          <torusGeometry args={[0.205, 0.012, 8, 36]} />
+          <meshStandardMaterial color="#c0c8d0" roughness={0.18} metalness={0.96} />
+        </mesh>
+        <SpokeInstances />
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.074, 0.074, 0.022, 24]} />
+          <meshStandardMaterial color="#7b8794" roughness={0.2} metalness={0.94} />
+        </mesh>
+      </group>
       {rear && (
-        <mesh position={[0, 0, 0.18]}>
+        <mesh name="rearSprocket" position={[0, 0, 0.18]}>
           <torusGeometry args={[0.13, 0.012, 8, 32]} />
           <meshStandardMaterial color="#20252b" roughness={0.4} metalness={0.78} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+function WheelAxle({ length }: { length: number }) {
+  return (
+    <group name="wheelAxle">
+      <mesh rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.035, 0.035, length, 20]} />
+        <meshStandardMaterial color="#9aa5b0" roughness={0.2} metalness={0.95} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * length * 0.42, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.055, 0.055, 0.025, 20]} />
+          <meshStandardMaterial color="#c0c8d0" roughness={0.18} metalness={0.96} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function DiscBrake({ side }: { side: number }) {
+  return (
+    <group name="frontDiscBrake" position={[side * 0.12, 0, 0]}>
+      <mesh rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.275, 0.014, 10, 48]} />
+        <meshStandardMaterial color="#c4cbd2" roughness={0.24} metalness={0.94} />
+      </mesh>
+      <mesh rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.19, 0.009, 8, 40]} />
+        <meshStandardMaterial color="#727d88" roughness={0.25} metalness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+function RearDiscBrake() {
+  return (
+    <group name="rearDiscBrake" position={[-0.12, 0, 0]}>
+      <mesh rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.24, 0.014, 10, 44]} />
+        <meshStandardMaterial color="#c4cbd2" roughness={0.24} metalness={0.94} />
+      </mesh>
     </group>
   );
 }
@@ -176,8 +225,83 @@ const shockCoil = new THREE.CatmullRomCurve3(
   })
 );
 
+function createMudguardGeometry(
+  innerRadius: number,
+  outerRadius: number,
+  halfWidth: number,
+  startAngle: number,
+  endAngle: number
+) {
+  const segments = 48;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  const point = (x: number, radius: number, angle: number) =>
+    [x, radius * Math.cos(angle), radius * Math.sin(angle)] as const;
+  const addQuad = (points: readonly (readonly [number, number, number])[]) => {
+    const base = positions.length / 3;
+    for (const vertex of points) positions.push(...vertex);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  const addArchSurface = (radius: number, reverse: boolean) => {
+    const base = positions.length / 3;
+    for (let index = 0; index <= segments; index += 1) {
+      const angle = startAngle + ((endAngle - startAngle) * index) / segments;
+      positions.push(...point(-halfWidth, radius, angle), ...point(halfWidth, radius, angle));
+    }
+    for (let index = 0; index < segments; index += 1) {
+      const left = base + index * 2;
+      const right = left + 1;
+      const nextLeft = left + 2;
+      const nextRight = left + 3;
+      if (reverse) indices.push(left, nextLeft, right, right, nextLeft, nextRight);
+      else indices.push(left, right, nextLeft, right, nextRight, nextLeft);
+    }
+  };
+
+  addArchSurface(outerRadius, true);
+  addArchSurface(innerRadius, false);
+  for (let index = 0; index < segments; index += 1) {
+    const angle0 = startAngle + ((endAngle - startAngle) * index) / segments;
+    const angle1 = startAngle + ((endAngle - startAngle) * (index + 1)) / segments;
+    const outerLeft0 = point(-halfWidth, outerRadius, angle0);
+    const outerLeft1 = point(-halfWidth, outerRadius, angle1);
+    const innerLeft0 = point(-halfWidth, innerRadius, angle0);
+    const innerLeft1 = point(-halfWidth, innerRadius, angle1);
+    const outerRight0 = point(halfWidth, outerRadius, angle0);
+    const outerRight1 = point(halfWidth, outerRadius, angle1);
+    const innerRight0 = point(halfWidth, innerRadius, angle0);
+    const innerRight1 = point(halfWidth, innerRadius, angle1);
+    addQuad([outerLeft0, outerLeft1, innerLeft1, innerLeft0]);
+    addQuad([outerRight0, innerRight0, innerRight1, outerRight1]);
+  }
+  for (const angle of [startAngle, endAngle]) {
+    addQuad([
+      point(-halfWidth, outerRadius, angle),
+      point(halfWidth, outerRadius, angle),
+      point(halfWidth, innerRadius, angle),
+      point(-halfWidth, innerRadius, angle),
+    ]);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) {
   const textures = useMemo(createTextures, []);
+  const frontMudguardGeometry = useMemo(
+    () => createMudguardGeometry(0.434, 0.461, 0.096, -1.18, 1.18),
+    []
+  );
+  const rearMudguardGeometry = useMemo(
+    () => createMudguardGeometry(0.435, 0.462, 0.112, 0.12, 1.42),
+    []
+  );
   const frontSteerRef = useRef<THREE.Group>(null);
   const frontWheelRef = useRef<THREE.Group>(null);
   const rearWheelRef = useRef<THREE.Group>(null);
@@ -195,8 +319,10 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       textures.carbonRoughness.dispose();
       textures.rubber.dispose();
       textures.rubberRoughness.dispose();
+      frontMudguardGeometry.dispose();
+      rearMudguardGeometry.dispose();
     };
-  }, [textures]);
+  }, [frontMudguardGeometry, rearMudguardGeometry, textures]);
 
   useFrame((_, dt) => {
     if (frontSteerRef.current) frontSteerRef.current.rotation.y = motion.steering.current;
@@ -217,42 +343,68 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       <group ref={frontSteerRef} position={[0, 0, -0.88]}>
         {[-0.13, 0.13].map((x) => (
           <group key={x}>
-            <mesh position={[x, 0.69, 0.14]} rotation={[0.14, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.038, 0.038, 0.72, 20]} />
-              <meshStandardMaterial color="#d0d7df" roughness={0.12} metalness={0.96} />
+            <mesh name="frontForkStanchion" position={[x, 0.85, 0.11]} rotation={[0.18, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.034, 0.037, 0.52, 24]} />
+              <meshStandardMaterial color="#aab4be" roughness={0.36} metalness={0.72} />
             </mesh>
-            <mesh position={[x, 0.92, 0.1]} rotation={[0.14, 0, 0]}>
-              <cylinderGeometry args={[0.052, 0.052, 0.12, 20]} />
-              <meshStandardMaterial color="#262d35" roughness={0.19} metalness={0.88} />
+            <mesh name="frontForkLower" position={[x, 0.51, 0.04]} rotation={[0.18, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.047, 0.058, 0.34, 24]} />
+              <meshStandardMaterial color="#68737e" roughness={0.38} metalness={0.7} />
             </mesh>
           </group>
         ))}
-        <group ref={frontWheelRef}>
-          <group position={[0, 0.36, 0]}>
-            <Wheel rubber={textures.rubber} roughness={textures.rubberRoughness} />
-          </group>
-          {[-0.1, 0.1].map((x) => (
-            <mesh key={x} position={[x, 0.36, 0]} rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[0.29, 0.02, 10, 48]} />
-              <meshStandardMaterial color="#dfe6ed" metalness={0.98} roughness={0.18} />
-            </mesh>
-          ))}
-        </group>
-        <mesh position={[0.19, 0.51, 0]} rotation={[0.12, 0, -0.12]} castShadow>
-          <boxGeometry args={[0.105, 0.18, 0.13]} />
-          <meshStandardMaterial color="#cf1233" metalness={0.55} roughness={0.22} />
+        <mesh name="frontTripleClamp" position={[0, 1.03, 0.12]} castShadow>
+          <boxGeometry args={[0.37, 0.055, 0.09]} />
+          <meshStandardMaterial color="#454e58" roughness={0.34} metalness={0.72} />
         </mesh>
+        <mesh
+          name="frontMudguard"
+          geometry={frontMudguardGeometry}
+          position={[0, 0.412, 0]}
+          castShadow
+          receiveShadow
+        >
+          <meshPhysicalMaterial
+            color={paint}
+            side={THREE.DoubleSide}
+            metalness={0.76}
+            roughness={0.18}
+            clearcoat={1}
+            clearcoatRoughness={0.08}
+          />
+        </mesh>
+        <group ref={frontWheelRef} name="frontWheelAssembly" position={[0, 0.412, 0]}>
+          <Wheel rubber={textures.rubber} roughness={textures.rubberRoughness} />
+          <WheelAxle length={0.36} />
+          {[-1, 1].map((side) => <DiscBrake key={side} side={side} />)}
+        </group>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.19, 0.49, 0.02]} rotation={[0.06, 0, side * -0.08]} castShadow>
+            <boxGeometry args={[0.11, 0.15, 0.12]} />
+            <meshStandardMaterial color="#cf1233" metalness={0.55} roughness={0.22} />
+          </mesh>
+        ))}
       </group>
 
-      <group ref={rearWheelRef} position={[0, 0.36, 0.82]}>
+      <group ref={rearWheelRef} name="rearWheelAssembly" position={[0, 0.412, 0.82]}>
         <Wheel rear rubber={textures.rubber} roughness={textures.rubberRoughness} />
-        <mesh position={[-0.1, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-          <torusGeometry args={[0.2, 0.018, 10, 40]} />
-          <meshStandardMaterial color="#b4bec8" metalness={0.96} roughness={0.18} />
+        <WheelAxle length={0.38} />
+        <RearDiscBrake />
+      </group>
+      <group name="rearMudguardMount" position={[0, 0.412, 0.82]}>
+        <mesh name="rearMudguard" geometry={rearMudguardGeometry} castShadow receiveShadow>
+          <meshPhysicalMaterial
+            color={paint}
+            side={THREE.DoubleSide}
+            metalness={0.72}
+            roughness={0.2}
+            clearcoat={1}
+            clearcoatRoughness={0.08}
+          />
         </mesh>
       </group>
-      <mesh position={[-0.2, 0.47, 0.82]} castShadow>
-        <boxGeometry args={[0.09, 0.15, 0.12]} />
+      <mesh position={[-0.28, 0.49, 0.82]} castShadow>
+        <boxGeometry args={[0.11, 0.16, 0.12]} />
         <meshStandardMaterial color="#cf1233" metalness={0.55} roughness={0.22} />
       </mesh>
 
@@ -326,10 +478,6 @@ export function PanigaleSuperbikeModel({ motion }: { motion: SuperbikeMotion }) 
       <mesh position={[0, 0.83, 0.55]} rotation={[-0.1, 0, 0]} scale={[0.42, 0.07, 0.28]} castShadow>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#111318" roughness={0.38} metalness={0.08} />
-      </mesh>
-      <mesh position={[0, 0.98, 0.64]} scale={[0.08, 0.28, 0.04]} castShadow>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#0b0d12" roughness={0.28} metalness={0.78} />
       </mesh>
 
       <mesh position={[0, 0.86, -0.67]} scale={[0.78, 0.82, 0.68]} rotation={[0.18, 0, 0]} castShadow>

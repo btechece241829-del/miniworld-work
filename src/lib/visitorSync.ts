@@ -776,8 +776,8 @@ class VisitorSyncClient {
     this.sendJson({ type: 'vehicle:exit' });
   }
 
-  public sendBikeExit() {
-    this.sendJson({ type: 'bike:exit' });
+  public sendBikeExit(transform: { x: number; z: number; yaw: number }) {
+    this.sendJson({ type: 'bike:exit', ...transform });
   }
 
   public sendVehicleSync(params: {

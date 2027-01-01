@@ -10,6 +10,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Armchair,
+  Bike,
   Car,
   Check,
   Clock,
@@ -83,6 +84,10 @@ import { CampusEnvironment } from './CampusEnvironment';
 import { DayNightSystem, type DayNightMode } from './DayNightSystem';
 import { CampusVehicle } from './CampusVehicle';
 import { CampusSuperbike } from './CampusSuperbike';
+import {
+  createThirdPersonCameraRigState,
+  ThirdPersonCameraController,
+} from './ThirdPersonCameraController';
 import { MuseumNPCs } from './MuseumNPCs';
 import { ArtworkExhibits } from './ArtworkExhibits';
 import {
@@ -1031,6 +1036,8 @@ export function MuseumScene({
     yaw: VEHICLE_SPAWN_YAW,
   });
   const bikePosRef = useRef({ x: 12.5, z: 98.5, yaw: 0 });
+  const bikeRiderSeatAnchorRef = useRef<THREE.Group>(null);
+  const cameraRigRef = useRef(createThirdPersonCameraRigState());
   const vehicleSpeedRef = useRef(0);
   const vehicleDriftRef = useRef(0);
   const playerPosRef = useRef({
@@ -1656,12 +1663,23 @@ export function MuseumScene({
     [handleOpenScanner, ticket, wheelRide, wheelExitPending, wheelPass, finishWheelExit, showToast]
   );
 
-  const handleExitVehicle = useCallback((exitPos: THREE.Vector3, exitYaw: number) => {
+  const handleExitVehicle = useCallback((
+    exitPos: THREE.Vector3,
+    exitYaw: number,
+    bikeWorldTransform?: { x: number; z: number; yaw: number }
+  ) => {
     spatialAudio.playCarDoor();
     setIsDriving(false);
     setVehicleRole('none');
-    if (activeVehicleKind === 'bike') visitorSync.sendBikeExit();
-    else visitorSync.sendVehicleExit();
+    if (activeVehicleKind === 'bike') {
+      visitorSync.sendBikeExit(bikeWorldTransform ?? {
+        x: vehiclePosRef.current.x,
+        z: vehiclePosRef.current.z,
+        yaw: vehiclePosRef.current.yaw,
+      });
+    } else {
+      visitorSync.sendVehicleExit();
+    }
     setActiveVehicleKind('none');
     setExitVehicleEvent({
       pos: [exitPos.x, 0, exitPos.z],
@@ -1963,6 +1981,7 @@ export function MuseumScene({
 
             {/* Drivable 3D Luxury Grand Tourer Coupe (Optional Shared Driver + Passenger) */}
             <CampusVehicle
+              cameraRigRef={cameraRigRef}
               isDriving={isDriving && activeVehicleKind === 'car'}
               vehicleRole={vehicleRole}
               remoteDriverPresent={remoteDriverPresent}
@@ -1978,6 +1997,7 @@ export function MuseumScene({
             />
 
             <CampusSuperbike
+              cameraRigRef={cameraRigRef}
               isDriving={isDriving && activeVehicleKind === 'bike'}
               vehicleRole={vehicleRole}
               inputActive={controlsActive}
@@ -1985,6 +2005,7 @@ export function MuseumScene({
               onExitVehicle={handleExitVehicle}
               onVehiclePosUpdate={handleBikePosUpdate}
               onTelemetryChange={setVehicleTelemetry}
+              riderSeatAnchorRef={bikeRiderSeatAnchorRef}
             />
 
             {/* Real Connected Visitors in Shared Virtual Museum */}
@@ -2056,9 +2077,11 @@ export function MuseumScene({
             <VisitorCharacter
               wheelRide={wheelRide}
               enabled={controlsActive}
-              pointerLockEnabled={!showFestivalModal}
+              cameraRigRef={cameraRigRef}
               appearance={visitorProfile?.appearance ?? DEFAULT_MALE_APPEARANCE}
               isDriving={isDriving}
+              isBikeDriving={isDriving && activeVehicleKind === 'bike'}
+              bikeSeatAnchorRef={bikeRiderSeatAnchorRef}
               vehicleRole={vehicleRole}
               remoteDriverPresent={remoteDriverPresent}
               remotePassengerPresent={remotePassengerPresent}
@@ -2089,6 +2112,12 @@ export function MuseumScene({
               isDancing={isDancing}
             />
           </Suspense>
+
+          <ThirdPersonCameraController
+            cameraRigRef={cameraRigRef}
+            enabled={controlsActive}
+            pointerLockEnabled={!showFestivalModal}
+          />
 
           {/* Multisampled MSAA post-processing (allocated once per session on capable GPUs; bypassed/bloom toggled in place) */}
           {sessionBudgets.allocatePostFX && (
@@ -2430,6 +2459,8 @@ export function MuseumScene({
                           ? 'Open-Air Festival'
                           : nearbyCampus.kind === 'ticket_counter'
                             ? 'Ticket Pavilion'
+                            : nearbyCampus.kind === 'bike' || nearbyCampus.kind === 'bike_passenger'
+                              ? 'Superbike'
                             : nearbyCampus.kind === 'vehicle' || nearbyCampus.kind === 'vehicle_passenger'
                               ? 'Campus Vehicle'
                               : 'Security Gate'}
@@ -2454,6 +2485,8 @@ export function MuseumScene({
                         <Disc className="h-3.5 w-3.5" aria-hidden="true" />
                       ) : nearbyCampus.kind === 'ticket_counter' ? (
                         <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : nearbyCampus.kind === 'bike' || nearbyCampus.kind === 'bike_passenger' ? (
+                        <Bike className="h-3.5 w-3.5" aria-hidden="true" />
                       ) : nearbyCampus.kind === 'vehicle' || nearbyCampus.kind === 'vehicle_passenger' ? (
                         <Car className="h-3.5 w-3.5" aria-hidden="true" />
                       ) : (
@@ -2469,6 +2502,10 @@ export function MuseumScene({
                           ? ticket && ticket.status === 'valid'
                             ? 'E · View Pass'
                             : 'E · Buy Ticket'
+                          : nearbyCampus.kind === 'bike'
+                            ? 'E · Mount Superbike'
+                            : nearbyCampus.kind === 'bike_passenger'
+                              ? 'E · Ride Passenger'
                           : nearbyCampus.kind === 'vehicle_passenger'
                             ? 'E · Ride Passenger'
                             : nearbyCampus.kind === 'vehicle'
@@ -2587,6 +2624,11 @@ export function MuseumScene({
           <div className="font-mono text-sm text-[#E6BA8A]">
             {vehicleTelemetry.gear}
           </div>
+          {activeVehicleKind === 'bike' && (
+            <span className="max-w-[210px] text-[9px] leading-3 text-[#F5F1E8]/80">
+              W/↑ accelerate · S/↓ reverse · A/D/←/→ steer · Space brake · Shift+W boost
+            </span>
+          )}
           {vehicleTelemetry.drifting && (
             <span className="border border-[#D4A373]/80 bg-[#D4A373]/22 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#F4D0A4]">
               DRIFT {vehicleTelemetry.slipAngleDeg ? `${vehicleTelemetry.slipAngleDeg}°` : ''}

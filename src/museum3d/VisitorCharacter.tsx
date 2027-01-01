@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FESTIVAL_ORIGIN } from '../types/festivalLayout';
@@ -7,7 +7,6 @@ import {
   getGroundHeight,
   getGroundSlopeZ,
   getRoomAtPosition,
-  resolveCameraArmFraction,
   resolveCharacterCollisions,
   RoomZone,
   SEAT_SPOTS,
@@ -48,6 +47,10 @@ import {
   WHEEL_TICKET_POINT,
   wheelAngle,
 } from './ferrisWheelLayout';
+import {
+  CAMERA_WORLD_COLLIDERS,
+  type ThirdPersonCameraRigState,
+} from './ThirdPersonCameraController';
 
 export interface NearbyVisitorTarget {
   id: string;
@@ -74,9 +77,11 @@ export interface TouchInputState {
 
 interface VisitorCharacterProps {
   enabled: boolean;
-  pointerLockEnabled?: boolean;
+  cameraRigRef: MutableRefObject<ThirdPersonCameraRigState>;
   appearance?: VisitorAppearance;
   isDriving?: boolean;
+  isBikeDriving?: boolean;
+  bikeSeatAnchorRef?: React.RefObject<THREE.Group | null>;
   wheelRide?: WheelRideSeat | null;
   vehicleRole?: VehicleSeatRole;
   remoteDriverPresent?: boolean;
@@ -158,26 +163,13 @@ const WALK_STRIDE_LEN = 1.48; // full L+R cycle (0.74m/step)
 const RUN_STRIDE_LEN = 2.45;  // full L+R cycle (1.225m/step)
 const CHARACTER_RADIUS = 0.36;
 
-// Realistic architectural photography camera constants (~38mm full-frame equiv.)
-const DEFAULT_CAM_DIST = 3.25;
-const MIN_CAM_DIST = 1.8;
-const MAX_CAM_DIST = 5.6;
-const LOOK_UP_MIN_PITCH = -0.62;
-const WHEEL_CAMERA_RANGE = 18;
-const WHEEL_CAMERA_MAX_DIST = 14.5;
-const BASE_FOV = 50;
-const RUN_FOV = 56;
-const SEATED_FOV = 47;
 const TELEPORT_SETTLE_DURATION = 0.62;
 
 // Pre-allocated math helpers (zero per-frame GC allocations)
 const _camForward = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _inputDir = new THREE.Vector3();
-const _pivotTarget = new THREE.Vector3();
 const _idealCamPos = new THREE.Vector3();
-const _finalCamPos = new THREE.Vector3();
-const _lookTarget = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
 function wrapAngle(a: number): number {
@@ -272,7 +264,6 @@ function sampleLegGait(
 
 export function VisitorCharacter({
   enabled,
-  pointerLockEnabled = true,
   appearance = DEFAULT_MALE_APPEARANCE,
   isDriving = false,
   wheelRide = null,
@@ -304,11 +295,15 @@ export function VisitorCharacter({
   onPlayerPositionUpdate,
   onTriggerWave,
   isDancing = false,
+  isBikeDriving = false,
+  bikeSeatAnchorRef,
+  cameraRigRef,
 }: VisitorCharacterProps) {
-  const { camera, gl } = useThree();
+  const { scene } = useThree();
 
   // Hierarchical articulated skeletal groups
   const rootRef = useRef<THREE.Group>(null);
+  const contactShadowRef = useRef<THREE.Mesh>(null);
   const pelvisRef = useRef<THREE.Group>(null);
   const spineRef = useRef<THREE.Group>(null);
   const neckRef = useRef<THREE.Group>(null);
@@ -366,18 +361,10 @@ export function VisitorCharacter({
   const headYawRef = useRef(0);
   const headPitchRef = useRef(0);
 
-  // Cinematic spring-arm camera state
+  // Camera intent is shared with the single scene-level third-person controller.
   const camYawRef = useRef(CAMPUS_SPAWN_YAW);
   const camPitchRef = useRef(0.18);
-  const camDistDesiredRef = useRef(DEFAULT_CAM_DIST);
-  const camDistCurrentRef = useRef(DEFAULT_CAM_DIST);
-  const camArmFracRef = useRef(1.0);
-  const pivotPosRef = useRef(new THREE.Vector3(CAMPUS_SPAWN_POS[0], 1.48, CAMPUS_SPAWN_POS[2]));
-  const pivotVelX = useRef({ v: 0 });
-  const pivotVelY = useRef({ v: 0 });
-  const pivotVelZ = useRef({ v: 0 });
-  const camInitializedRef = useRef(false);
-  const lastManualLookTimeRef = useRef(-10);
+  const camDistCurrentRef = useRef(5);
   const teleportTransitionRef = useRef(0); // 1 -> 0 smooth elevated dolly settle after room teleport
 
   // Input & telemetry
@@ -398,12 +385,12 @@ export function VisitorCharacter({
 
   const exhibitsRef = useRef(exhibits);
   exhibitsRef.current = exhibits;
-  const pointerLockEnabledRef = useRef(pointerLockEnabled);
-  pointerLockEnabledRef.current = pointerLockEnabled;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const isDrivingRef = useRef(isDriving);
   isDrivingRef.current = isDriving;
+  const isBikeDrivingRef = useRef(isBikeDriving);
+  isBikeDrivingRef.current = isBikeDriving;
   const vehicleRoleRef = useRef<VehicleSeatRole>(vehicleRole);
   vehicleRoleRef.current = vehicleRole;
   const remoteDriverPresentRef = useRef(remoteDriverPresent);
@@ -412,6 +399,23 @@ export function VisitorCharacter({
   remoteBikeDriverPresentRef.current = remoteBikeDriverPresent;
   const remoteBikePassengerPresentRef = useRef(remoteBikePassengerPresent);
   remoteBikePassengerPresentRef.current = remoteBikePassengerPresent;
+
+  useEffect(() => {
+    const character = rootRef.current;
+    if (!character) return;
+    const anchor = bikeSeatAnchorRef?.current;
+    if (isBikeDriving && anchor) {
+      if (character.parent !== anchor) anchor.add(character);
+      character.position.set(0, -0.87, 0);
+      character.rotation.set(0, 0, 0);
+    } else if (character.parent !== scene) {
+      scene.attach(character);
+    }
+
+    return () => {
+      if (character.parent && character.parent !== scene) scene.attach(character);
+    };
+  }, [bikeSeatAnchorRef, isBikeDriving, scene]);
   const remotePassengerPresentRef = useRef(remotePassengerPresent);
   remotePassengerPresentRef.current = remotePassengerPresent;
   const waveTimerRef = useRef(0);
@@ -522,11 +526,13 @@ export function VisitorCharacter({
   }, [exhibits, gateOpen]);
   const frameCollidersRef = useRef(frameColliders);
   frameCollidersRef.current = frameColliders;
-  // Wheel structures remain solid for walking, but should not act as a wall
-  // for the spring-arm camera. This keeps the full attraction in view when
-  // the player drags upward beside it.
   const cameraColliders = useMemo(
-    () => frameColliders.filter((box) => !WHEEL_COLLIDERS.includes(box)),
+    () => [
+      ...CAMERA_WORLD_COLLIDERS,
+      ...frameColliders.filter(
+        (box) => !CAMPUS_STATIC_COLLIDERS.includes(box) && !WHEEL_COLLIDERS.includes(box)
+      ),
+    ],
     [frameColliders]
   );
   const cameraCollidersRef = useRef(cameraColliders);
@@ -539,10 +545,6 @@ export function VisitorCharacter({
     resolveCharacterCollisions(posRef.current, CHARACTER_RADIUS, frameCollidersRef.current);
     charYawRef.current = exitVehicleEvent.yaw;
     yawVelRef.current = 0;
-    camYawRef.current = exitVehicleEvent.yaw;
-    camPitchRef.current = 0.18;
-    camArmFracRef.current = 1.0;
-    camDistCurrentRef.current = camDistDesiredRef.current;
     velRef.current.x = 0;
     velRef.current.y = 0;
     velRef.current.z = 0;
@@ -551,21 +553,34 @@ export function VisitorCharacter({
     gaitWeightRef.current = 0;
     runBlendRef.current = 0;
     groundedRef.current = true;
-    pivotPosRef.current.set(
-      posRef.current.x,
-      posRef.current.y + 1.48,
-      posRef.current.z
-    );
-    pivotVelX.current.v = 0;
-    pivotVelY.current.v = 0;
-    pivotVelZ.current.v = 0;
-    camInitializedRef.current = true;
     if (rootRef.current) {
       rootRef.current.visible = true;
       rootRef.current.position.copy(posRef.current);
       rootRef.current.rotation.y = charYawRef.current;
     }
   }, [exitVehicleEvent]);
+
+  useEffect(() => {
+    keysRef.current = {};
+    if (isDriving) {
+      touchInputRef.current.forward = false;
+      touchInputRef.current.backward = false;
+      touchInputRef.current.left = false;
+      touchInputRef.current.right = false;
+      touchInputRef.current.run = false;
+      touchInputRef.current.jumpQueued = false;
+      velRef.current.x = 0;
+      velRef.current.y = 0;
+      velRef.current.z = 0;
+      if (seatPhaseRef.current !== 'standing') {
+        visitorSync.sendSeatExit();
+        seatPhaseRef.current = 'standing';
+        activeSeatRef.current = null;
+        seatBlendRef.current = 0;
+        onSeatedChangeRef.current?.(null);
+      }
+    }
+  }, [isDriving, touchInputRef]);
 
   const shadowTex = useMemo(() => createContactShadowMap(), []);
   useEffect(() => () => shadowTex.dispose(), [shadowTex]);
@@ -588,17 +603,10 @@ export function VisitorCharacter({
     yawVelRef.current = 0;
     camYawRef.current = teleportTarget.yaw;
     camPitchRef.current = 0.19;
-    camArmFracRef.current = 1.0;
-    camDistCurrentRef.current = camDistDesiredRef.current;
-    pivotPosRef.current.set(
-      teleportTarget.pos[0],
-      teleportTarget.pos[1] + 1.48,
-      teleportTarget.pos[2]
-    );
-    pivotVelX.current.v = 0;
-    pivotVelY.current.v = 0;
-    pivotVelZ.current.v = 0;
-    camInitializedRef.current = false;
+    cameraRigRef.current.mode = 'walking';
+    cameraRigRef.current.followYaw = teleportTarget.yaw;
+    cameraRigRef.current.orbitYawOffset = 0;
+    cameraRigRef.current.pitch = 0.19;
     teleportTransitionRef.current = 1;
 
     // Reset any seated state cleanly on teleport
@@ -615,32 +623,18 @@ export function VisitorCharacter({
     }
   }, [teleportTarget]);
 
-  // Keyboard & mouse camera orbit input
+  // Walking and interaction keys are independent of the shared camera input.
   useEffect(() => {
-    const dom = gl.domElement;
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let lastTapAt = 0;
-
-    const requestPointerLock = () => {
-      if (!enabledRef.current || !pointerLockEnabledRef.current) return;
-      if (document.pointerLockElement === dom || typeof dom.requestPointerLock !== 'function') return;
-      try {
-        const maybePromise = dom.requestPointerLock() as unknown as Promise<void> | undefined;
-        if (maybePromise && typeof maybePromise.catch === 'function') {
-          maybePromise.catch(() => {
-            // Drag-look remains available when a browser blocks pointer lock.
-          });
-        }
-      } catch {
-        // Drag-look remains available when a browser blocks pointer lock.
-      }
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        (e.target as HTMLElement)?.isContentEditable ||
+        Boolean((e.target as HTMLElement)?.closest('button, a, [role="button"], [role="textbox"], [data-no-game-input]'))
+      ) return;
+      if (!enabledRef.current || isDrivingRef.current) return;
       keysRef.current[e.code] = true;
 
       if (enabledRef.current && !isDrivingRef.current && e.code === 'KeyG') {
@@ -712,106 +706,81 @@ export function VisitorCharacter({
       keysRef.current[e.code] = false;
     };
 
-    const onPointerDown = (e: PointerEvent) => {
-      if (!enabledRef.current) return;
-      const now = performance.now();
-      if (e.detail >= 2 || now - lastTapAt < 320) requestPointerLock();
-      lastTapAt = now;
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      dom.style.cursor = 'grabbing';
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!enabledRef.current) return;
-      if (document.pointerLockElement === dom) {
-        camYawRef.current -= e.movementX * 0.0028;
-        camPitchRef.current = THREE.MathUtils.clamp(
-          camPitchRef.current + e.movementY * 0.0024,
-          LOOK_UP_MIN_PITCH,
-          0.74
-        );
-        lastManualLookTimeRef.current = performance.now() * 0.001;
-        return;
-      }
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      camYawRef.current -= dx * 0.0046;
-      camPitchRef.current = THREE.MathUtils.clamp(
-        camPitchRef.current + dy * 0.0038,
-        LOOK_UP_MIN_PITCH,
-        0.74
-      );
-      lastManualLookTimeRef.current = performance.now() * 0.001;
-    };
-
-    const onPointerUp = () => {
-      dragging = false;
-      dom.style.cursor = 'grab';
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      if (!enabledRef.current) return;
-      e.preventDefault();
-      camDistDesiredRef.current = THREE.MathUtils.clamp(
-        camDistDesiredRef.current + e.deltaY * 0.0028,
-        MIN_CAM_DIST,
-        MAX_CAM_DIST
-      );
-    };
-
-    const onDoubleClick = () => {
-      requestPointerLock();
-    };
-
     const onBlur = () => {
       keysRef.current = {};
-      dragging = false;
-      dom.style.cursor = 'grab';
     };
 
-    dom.style.cursor = 'grab';
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
-    dom.addEventListener('pointerdown', onPointerDown);
-    dom.addEventListener('wheel', onWheel, { passive: false });
-    dom.addEventListener('dblclick', onDoubleClick);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
-      dom.removeEventListener('pointerdown', onPointerDown);
-      dom.removeEventListener('wheel', onWheel);
-      dom.removeEventListener('dblclick', onDoubleClick);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
     };
-  }, [gl, onInteract]);
+  }, [onInteract]);
 
   useEffect(() => {
     if (!wasOnWheelRef.current && wheelRide != null) {
       camYawRef.current = -Math.PI / 2;
       camPitchRef.current = 0;
+      cameraRigRef.current.mode = 'wheel';
+      cameraRigRef.current.followYaw = -Math.PI / 2;
+      cameraRigRef.current.orbitYawOffset = 0;
+      cameraRigRef.current.pitch = 0;
     }
     if (wasOnWheelRef.current && wheelRide == null) {
       seatBlendRef.current = 0;
-      camInitializedRef.current = false;
     }
     wasOnWheelRef.current = wheelRide != null;
-  }, [wheelRide]);
+  }, [cameraRigRef, wheelRide]);
 
   useFrame((state, rawDelta) => {
     // Pause foot locomotion & yield camera seamlessly while driving or riding as passenger
     if (isDrivingRef.current) {
-      if (rootRef.current) rootRef.current.visible = false;
+      const bikeRider = isBikeDrivingRef.current;
+      if (rootRef.current) {
+        rootRef.current.visible = bikeRider;
+        if (bikeRider) {
+          contactShadowRef.current && (contactShadowRef.current.visible = false);
+          const anchor = bikeSeatAnchorRef?.current;
+          if (rootRef.current.parent === anchor) {
+            rootRef.current.position.set(0, -0.87, 0);
+            rootRef.current.rotation.set(0, 0, 0);
+          } else if (bikePosRef?.current) {
+            rootRef.current.position.set(bikePosRef.current.x, 0, bikePosRef.current.z);
+            rootRef.current.rotation.y = bikePosRef.current.yaw;
+          }
+
+          const driverPose = vehicleRoleRef.current === 'driver';
+          pelvisRef.current?.position.set(0, 0.87, 0);
+          pelvisRef.current?.rotation.set(0, 0, 0);
+          spineRef.current?.position.set(0, 0.06, 0);
+          spineRef.current?.rotation.set(-0.14, 0, 0);
+          neckRef.current?.rotation.set(-0.025, 0, 0);
+          headRef.current?.rotation.set(0, 0, 0);
+          leftHipRef.current?.rotation.set(0.58, 0.42, -0.34);
+          rightHipRef.current?.rotation.set(0.58, -0.42, 0.34);
+          leftKneeRef.current && (leftKneeRef.current.rotation.x = -1.82);
+          rightKneeRef.current && (rightKneeRef.current.rotation.x = -1.82);
+          leftAnkleRef.current && (leftAnkleRef.current.rotation.x = 0.22);
+          rightAnkleRef.current && (rightAnkleRef.current.rotation.x = 0.22);
+          leftClavicleRef.current?.rotation.set(0, -0.02, 0.04);
+          rightClavicleRef.current?.rotation.set(0, 0.02, -0.04);
+          leftArmRef.current?.rotation.set(driverPose ? 1.05 : 0.48, 0, 0.08);
+          rightArmRef.current?.rotation.set(driverPose ? 1.05 : 0.48, 0, -0.08);
+          leftForearmRef.current?.rotation.set(driverPose ? 0.38 : 0.9, 0, -0.08);
+          rightForearmRef.current?.rotation.set(driverPose ? 0.38 : 0.9, 0, 0.08);
+          leftWristRef.current?.rotation.set(0, 0, 0);
+          rightWristRef.current?.rotation.set(0, 0, 0);
+          if (leftFingersRef.current) leftFingersRef.current.rotation.z = driverPose ? 0.58 : 0.16;
+          if (rightFingersRef.current) rightFingersRef.current.rotation.z = driverPose ? -0.58 : -0.16;
+          if (leftThumbRef.current) leftThumbRef.current.rotation.z = 0.38;
+          if (rightThumbRef.current) rightThumbRef.current.rotation.z = -0.38;
+        }
+      }
+      if (!bikeRider && contactShadowRef.current) contactShadowRef.current.visible = true;
       if (vehiclePosRef?.current) {
         const vp = vehiclePosRef.current;
         visitorSync.sendMove({
@@ -840,6 +809,7 @@ export function VisitorCharacter({
       return;
     }
     if (rootRef.current) rootRef.current.visible = wheelRide == null;
+    if (contactShadowRef.current) contactShadowRef.current.visible = true;
 
     const dt = Math.min(0.05, Math.max(0.001, rawDelta));
     const t = state.clock.elapsedTime;
@@ -855,6 +825,13 @@ export function VisitorCharacter({
     const keys = keysRef.current;
     const touch = touchInputRef.current;
     const fColliders = frameCollidersRef.current;
+    const cameraRig = cameraRigRef.current;
+    cameraRig.mode = wheelRide == null ? 'walking' : 'wheel';
+    if (wheelRide == null) {
+      camYawRef.current = wrapAngle(charYawRef.current + cameraRig.orbitYawOffset);
+      cameraRig.pitch = THREE.MathUtils.clamp(cameraRig.pitch, -0.62, 0.82);
+      camPitchRef.current = cameraRig.pitch;
+    }
 
     if (touch.jumpQueued && groundedRef.current && enabledRef.current) {
       vel.y = JUMP_VELOCITY;
@@ -1566,148 +1543,83 @@ export function VisitorCharacter({
       );
     }
 
-    if (wheelRide != null) {
-      // Seated view keeps the cabin roof and rim out of the camera's path.
-      camera.position.set(pos.x + 0.72, pos.y + 1.23, pos.z);
-      _lookTarget.set(
-        camera.position.x - Math.sin(camYawRef.current) * 8,
-        camera.position.y - Math.sin(camPitchRef.current) * 8,
-        camera.position.z - Math.cos(camYawRef.current) * 8
-      );
-      camera.lookAt(_lookTarget);
-    } else {
-    // 7. Cinematic third-person spring-arm camera (adapts to side two-shot during active close interactions)
     const nowSec = performance.now() * 0.001;
-    // Gentle camera auto-align behind character when moving, or soft 42-deg two-shot angle during close interaction
-    if (socialPose && socialPose.phase !== 'approaching' && nowSec - lastManualLookTimeRef.current > 1.2) {
-      const sideViewYaw = wrapAngle(charYawRef.current + 0.82);
-      const diff = wrapAngle(sideViewYaw - camYawRef.current);
-      camYawRef.current = wrapAngle(camYawRef.current + diff * (1 - Math.exp(-3.2 * dt)));
-    } else if (enabledRef.current && actualSpeedRef.current > 0.7 && nowSec - lastManualLookTimeRef.current > 1.7) {
-      const alignDiff = wrapAngle(charYawRef.current - camYawRef.current);
-      // Only softly steer when moving forward/diagonally (never flip backward when walking toward camera)
-      if (Math.abs(alignDiff) < 1.65) {
-        camYawRef.current = wrapAngle(
-          camYawRef.current + alignDiff * (1 - Math.exp(-0.95 * dt))
+    if (wheelRide != null) {
+      cameraRig.fixedPose = true;
+      cameraRig.pivot.set(pos.x + 0.72, pos.y + 1.23, pos.z);
+      cameraRig.desiredPosition.copy(cameraRig.pivot);
+      cameraRig.lookTarget.set(
+        cameraRig.pivot.x - Math.sin(camYawRef.current) * 8,
+        cameraRig.pivot.y - Math.sin(camPitchRef.current) * 8,
+        cameraRig.pivot.z - Math.cos(camYawRef.current) * 8
+      );
+      cameraRig.fov = 60;
+    } else {
+      cameraRig.fixedPose = false;
+      if (socialPose && socialPose.phase !== 'approaching' && nowSec - cameraRig.lastManualLookTime > 1.2) {
+        const sideViewYaw = wrapAngle(charYawRef.current + 0.82);
+        const diff = wrapAngle(sideViewYaw - camYawRef.current);
+        camYawRef.current = wrapAngle(camYawRef.current + diff * (1 - Math.exp(-3.2 * dt)));
+      } else if (enabledRef.current && actualSpeedRef.current > 0.7 && nowSec - cameraRig.lastManualLookTime > 1.7) {
+        const alignDiff = wrapAngle(charYawRef.current - camYawRef.current);
+        if (Math.abs(alignDiff) < 1.65) {
+          camYawRef.current = wrapAngle(camYawRef.current + alignDiff * (1 - Math.exp(-0.95 * dt)));
+        }
+      }
+
+      const socialCamDistBoost = socialPose && socialPose.phase !== 'approaching' ? -0.95 : 0;
+      const targetDist = THREE.MathUtils.clamp(
+        cameraRig.zoom.walking + rb * 0.45 - idleWeight * 0.16 - seatW * 0.42 + socialCamDistBoost,
+        2.5,
+        9
+      );
+      camDistCurrentRef.current = THREE.MathUtils.damp(camDistCurrentRef.current, targetDist, 5.5, dt);
+
+      const camRightX = Math.cos(camYawRef.current);
+      const camRightZ = -Math.sin(camYawRef.current);
+      const shoulderOffset = 0.32 * Math.min(1, camDistCurrentRef.current / 2.6) * (socialPose ? 0.25 : 1);
+      const camHeadBob = Math.abs(Math.sin(pL)) * THREE.MathUtils.lerp(0.011, 0.022, rb) * gw * (1 - seatW);
+      const basePivotHeight = THREE.MathUtils.lerp(1.48, 1.15, seatW);
+
+      cameraRig.pivot.set(
+        pos.x + camRightX * shoulderOffset + vel.x * 0.055,
+        pos.y + basePivotHeight - landingDipRef.current * 0.45 + camHeadBob,
+        pos.z + camRightZ * shoulderOffset + vel.z * 0.055
+      );
+
+      let teleportDollyOffset = 0;
+      let teleportLiftOffset = 0;
+      if (teleportTransitionRef.current > 0.001) {
+        teleportTransitionRef.current = Math.max(
+          0,
+          teleportTransitionRef.current - dt / TELEPORT_SETTLE_DURATION
         );
+        const settle = easeInOutCubic(teleportTransitionRef.current);
+        teleportDollyOffset = settle * 1.15;
+        teleportLiftOffset = settle * 0.42;
       }
-    }
 
-    // Subtle distance adaptation (closer during social intimacy/sitting, wider & back when running)
-    const socialCamDistBoost = socialPose && socialPose.phase !== 'approaching' ? -0.95 : 0;
-    const wheelDistance = Math.hypot(pos.x - FERRIS_WHEEL.x, pos.z - FERRIS_WHEEL.z);
-    const wheelFocus = smoothstep01(1 - wheelDistance / WHEEL_CAMERA_RANGE);
-    const wheelLookUp = smoothstep01((-camPitchRef.current - 0.02) / 0.48);
-    const wheelFrameBlend = wheelFocus * wheelLookUp;
-    const targetDist = THREE.MathUtils.clamp(
-      camDistDesiredRef.current + (rb * 0.45) - (idleWeight * 0.16) - (seatW * 0.42) + socialCamDistBoost + wheelFrameBlend * 9.5,
-      MIN_CAM_DIST,
-      THREE.MathUtils.lerp(MAX_CAM_DIST + 0.5, WHEEL_CAMERA_MAX_DIST, wheelFrameBlend)
-    );
-    camDistCurrentRef.current = THREE.MathUtils.damp(camDistCurrentRef.current, targetDist, 5.5, dt);
-
-    // Subtle over-the-shoulder right offset so the artwork ahead is clearly framed
-    const camRightX = Math.cos(camYawRef.current);
-    const camRightZ = -Math.sin(camYawRef.current);
-    const shoulderOffset = 0.32 * Math.min(1, camDistCurrentRef.current / 2.6) * (socialPose ? 0.25 : 1);
-
-    // Subtle velocity look-ahead + gentle organic gait breath on camera pivot
-    const lookAheadScale = 0.055;
-    const camHeadBob = Math.abs(Math.sin(pL)) * THREE.MathUtils.lerp(0.011, 0.022, rb) * gw * (1 - seatW);
-    const basePivotHeight = THREE.MathUtils.lerp(1.48, 1.15, seatW);
-
-    _pivotTarget.set(
-      pos.x + camRightX * shoulderOffset + vel.x * lookAheadScale,
-      pos.y + basePivotHeight - landingDipRef.current * 0.45 + camHeadBob,
-      pos.z + camRightZ * shoulderOffset + vel.z * lookAheadScale
-    );
-
-    if (!camInitializedRef.current) {
-      pivotPosRef.current.copy(_pivotTarget);
-      camInitializedRef.current = true;
-    } else {
-      // Critically-damped smooth camera pivot follow (silky X/Z + slightly softer Y on ramps/jumps)
-      pivotPosRef.current.x = smoothDampScalar(pivotPosRef.current.x, _pivotTarget.x, pivotVelX.current, 0.13, dt);
-      pivotPosRef.current.y = smoothDampScalar(pivotPosRef.current.y, _pivotTarget.y, pivotVelY.current, 0.19, dt);
-      pivotPosRef.current.z = smoothDampScalar(pivotPosRef.current.z, _pivotTarget.z, pivotVelZ.current, 0.13, dt);
-    }
-
-    const cosPitch = Math.cos(camPitchRef.current);
-    const sinPitch = Math.sin(camPitchRef.current);
-    // Gentle cinematic dolly-in settle following a room teleport
-    let teleportDollyOffset = 0;
-    let teleportLiftOffset = 0;
-    if (teleportTransitionRef.current > 0.001) {
-      teleportTransitionRef.current = Math.max(
-        0,
-        teleportTransitionRef.current - dt / TELEPORT_SETTLE_DURATION
+      const cosPitch = Math.cos(camPitchRef.current);
+      const sinPitch = Math.sin(camPitchRef.current);
+      const lookUpFactor = THREE.MathUtils.clamp(Math.max(0, -camPitchRef.current) / 0.62, 0, 1);
+      const armDist = camDistCurrentRef.current + teleportDollyOffset;
+      _idealCamPos.set(
+        cameraRig.pivot.x + Math.sin(camYawRef.current) * cosPitch * armDist,
+        cameraRig.pivot.y + sinPitch * armDist * 0.92 + 0.14 - lookUpFactor * 0.22 + teleportLiftOffset,
+        cameraRig.pivot.z + Math.cos(camYawRef.current) * cosPitch * armDist
       );
-      const settle = easeInOutCubic(teleportTransitionRef.current);
-      teleportDollyOffset = settle * 1.15;
-      teleportLiftOffset = settle * 0.42;
-    }
-
-    // Subtle upward-pitch adaptation so gazing at soaring 7.8m skylights feels effortless
-    const lookUpFactor = THREE.MathUtils.clamp(Math.max(0, -camPitchRef.current) / 0.62, 0, 1);
-    const armDist = camDistCurrentRef.current + teleportDollyOffset;
-
-    _idealCamPos.set(
-      pivotPosRef.current.x + Math.sin(camYawRef.current) * cosPitch * armDist,
-      pivotPosRef.current.y + sinPitch * armDist * 0.92 + 0.14 - lookUpFactor * 0.22 + teleportLiftOffset,
-      pivotPosRef.current.z + Math.cos(camYawRef.current) * cosPitch * armDist
-    );
-
-    // Never sink below floor level
-    const camGroundFloor = getGroundHeight(_idealCamPos.x, _idealCamPos.z) + 0.42;
-    if (_idealCamPos.y < camGroundFloor) _idealCamPos.y = camGroundFloor;
-
-    // Spring-arm segment sweep against ALL walls, doorway lintels, columns, frames, and ceilings
-    const safeFrac = resolveCameraArmFraction(
-      pivotPosRef.current,
-      _idealCamPos,
-      0.3,
-      cameraCollidersRef.current
-    );
-
-    // Fast pull-in when hitting a wall (zero clipping), smooth cinematic glide-out when clearing it
-    const armLambda = safeFrac < camArmFracRef.current ? 22 : 5.2;
-    camArmFracRef.current = THREE.MathUtils.damp(camArmFracRef.current, safeFrac, armLambda, dt);
-
-    _finalCamPos.lerpVectors(pivotPosRef.current, _idealCamPos, camArmFracRef.current);
-
-    if (camera.position.distanceToSquared(_finalCamPos) > 100) {
-      camera.position.copy(_finalCamPos);
-    } else {
-      camera.position.lerp(_finalCamPos, 1 - Math.exp(-16 * dt));
-    }
-
-    // Look slightly ahead of pivot so the room & framed exhibits feel expansive
-    const baseLookX = pivotPosRef.current.x - Math.sin(camYawRef.current) * 0.45;
-    const baseLookY = pivotPosRef.current.y + 0.04 + lookUpFactor * 0.18;
-    const baseLookZ = pivotPosRef.current.z - Math.cos(camYawRef.current) * 0.45;
-    _lookTarget.set(
-      THREE.MathUtils.lerp(baseLookX, FERRIS_WHEEL.x, wheelFrameBlend * 0.72),
-      THREE.MathUtils.lerp(baseLookY, FERRIS_WHEEL.hubY, wheelFrameBlend * 0.72),
-      THREE.MathUtils.lerp(baseLookZ, FERRIS_WHEEL.z, wheelFrameBlend * 0.72)
-    );
-    camera.lookAt(_lookTarget);
-
-    // Subtle cinematic FOV ease between seated contemplation (47°), stroll (50°), and run (56°)
-    const pCam = camera as THREE.PerspectiveCamera;
-    if (pCam.isPerspectiveCamera) {
-      const movingFov = THREE.MathUtils.lerp(BASE_FOV, RUN_FOV, rb * gw);
-      const targetFov = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(movingFov, SEATED_FOV, seatW),
-        60,
-        wheelFrameBlend * 0.8
+      cameraRig.desiredPosition.copy(_idealCamPos);
+      cameraRig.lookTarget.set(
+        cameraRig.pivot.x - Math.sin(camYawRef.current) * 0.45,
+        cameraRig.pivot.y + 0.04 + lookUpFactor * 0.18,
+        cameraRig.pivot.z - Math.cos(camYawRef.current) * 0.45
       );
-      if (Math.abs(pCam.fov - targetFov) > 0.04) {
-        pCam.fov = THREE.MathUtils.damp(pCam.fov, targetFov, 4.8, dt);
-        pCam.updateProjectionMatrix();
-      }
+      cameraRig.followYaw = charYawRef.current;
+      cameraRig.orbitYawOffset = wrapAngle(camYawRef.current - charYawRef.current);
+      cameraRig.colliders = cameraCollidersRef.current;
+      cameraRig.fov = THREE.MathUtils.lerp(50, 56, rb * gw);
     }
-
-    }
+    cameraRig.ready = true;
     // 8. Room change & nearby artwork telemetry (throttled ~8Hz)
     if (t - lastTelemetryRef.current > 0.12) {
       lastTelemetryRef.current = t;
@@ -1869,9 +1781,9 @@ export function VisitorCharacter({
   });
 
   return (
-    <group ref={rootRef} position={CAMPUS_SPAWN_POS}>
+    <group ref={rootRef}>
       {/* Soft architectural contact shadow grounded flush beneath both feet */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 0]}>
+      <mesh ref={contactShadowRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 0]}>
         <planeGeometry args={[1.05, 1.05]} />
         <meshBasicMaterial
           map={shadowTex}

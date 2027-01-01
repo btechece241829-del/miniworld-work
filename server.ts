@@ -1666,6 +1666,11 @@ async function startServer() {
       }
 
       if (type === 'bike:exit') {
+        if (bikeState.driverId === visitorId) {
+          bikeState.x = clampNum(msg.x, -120, 120, bikeState.x);
+          bikeState.z = clampNum(msg.z, -80, 140, bikeState.z);
+          bikeState.yaw = clampNum(msg.yaw, -Math.PI * 8, Math.PI * 8, bikeState.yaw);
+        }
         if (releaseBikeSeat(visitorId)) {
           self.animState = 'idle';
           broadcastJson({ type: 'bike:state', vehicle: bikeState });
