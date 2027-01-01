@@ -120,6 +120,14 @@ import type { DJQueueItem } from '../types/festival';
 
 const TICKET_STORAGE_KEY = 'galerie_visitor_ticket_session_v1';
 
+const OUTDOOR_QUICK_PLACES = [
+  { id: 'dj-stage', label: 'DJ Stage', title: 'Festival Stage', pos: [44, 0, 58.4] as [number, number, number], yaw: Math.PI },
+  { id: 'wheel', label: 'Wheel', title: 'Observation Wheel', pos: [-42.2, 0, 68] as [number, number, number], yaw: 0 },
+  { id: 'garden', label: 'Garden', title: 'Sculpture Garden', pos: [-9.5, 0, 61.5] as [number, number, number], yaw: 0.35 },
+  { id: 'tickets', label: 'Tickets', title: 'Ticket Pavilion', pos: [-11.5, 0, 92.2] as [number, number, number], yaw: -Math.PI * 0.38 },
+  { id: 'parking', label: 'Parking', title: 'Parking Plaza', pos: [8, 0, 101] as [number, number, number], yaw: Math.PI },
+] as const;
+
 function loadStoredTicket(): MuseumTicket | null {
   try {
     const raw = window.sessionStorage.getItem(TICKET_STORAGE_KEY);
@@ -1705,6 +1713,13 @@ export function MuseumScene({
     }
   };
 
+  const teleportToOutdoorPlace = (place: typeof OUTDOOR_QUICK_PLACES[number]) => {
+    visitorSync.cancelActiveSocial();
+    setIsDriving(false);
+    setTeleportTarget({ pos: place.pos, yaw: place.yaw, nonce: Date.now() });
+    setCampusZone({ code: place.id === 'dj-stage' ? 'Festival' : 'Park', title: place.title });
+  };
+
   const controlsActive = active && entryVeilCleared && !anyCampusModalOpen;
   const selfId = visitorProfile?.id ?? null;
   const remoteDriverPresent = Boolean(sharedVehicle.driverId && sharedVehicle.driverId !== selfId);
@@ -2605,6 +2620,22 @@ export function MuseumScene({
             >
               Campus
             </button>
+
+            {OUTDOOR_QUICK_PLACES.map((place) => (
+              <button
+                key={place.id}
+                type="button"
+                onClick={() => teleportToOutdoorPlace(place)}
+                title={`Go to ${place.title}`}
+                className={`h-7 px-2 font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  campusZone?.title === place.title
+                    ? 'bg-[#D4A373] text-[#141311] [text-shadow:none]'
+                    : 'text-[#EAE2D6] hover:bg-[#F5F1E8]/12'
+                }`}
+              >
+                {place.label}
+              </button>
+            ))}
 
             {ROOM_ZONES.map((room) => (
               <button
