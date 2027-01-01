@@ -10,7 +10,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {
   Armchair,
-  BellOff,
   Car,
   Check,
   Clock,
@@ -2696,32 +2695,6 @@ export function MuseumScene({
             >
               <Heart className="h-3.5 w-3.5" aria-hidden="true" />
               {socialPrefs.allowRomantic ? 'Kiss On' : 'Kiss Off'}
-            </button>
-
-            <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={() =>
-                visitorSync.setSocialPrefs({
-                  ...socialPrefs,
-                  dnd: !socialPrefs.dnd,
-                })
-              }
-              title={
-                socialPrefs.dnd
-                  ? 'Do Not Disturb is active (click to accept visitor invites)'
-                  : 'Enable Do Not Disturb to pause incoming social requests'
-              }
-              aria-label="Toggle Do Not Disturb"
-              className={`inline-flex h-7 items-center gap-1 px-2 whitespace-nowrap cursor-pointer ${
-                socialPrefs.dnd
-                  ? 'bg-[#D4A373] text-[#141311] [text-shadow:none]'
-                  : 'text-[#EAE2D6] hover:bg-[#F5F1E8]/12'
-              }`}
-            >
-              <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
-              DND
             </button>
 
             <span className="h-3.5 w-[1px] bg-[#F5F1E8]/18" aria-hidden="true" />
