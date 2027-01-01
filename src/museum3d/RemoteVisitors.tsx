@@ -25,6 +25,7 @@ import {
 
 interface RemoteVisitorsProps {
   vehiclePosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  bikePosRef?: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
   showNameplates?: boolean;
 }
 
@@ -46,7 +47,7 @@ function solveSeatedLeg(pelvisY: number, hipX: number): { kneeX: number; ankleX:
  * Renders every genuinely connected remote visitor in the shared virtual museum.
  * Zero fake bots — only active WebSocket sessions appear, and disconnect cleanup is automatic.
  */
-export function RemoteVisitors({ vehiclePosRef, showNameplates = true }: RemoteVisitorsProps) {
+export function RemoteVisitors({ vehiclePosRef, bikePosRef, showNameplates = true }: RemoteVisitorsProps) {
   const [visitorIds, setVisitorIds] = useState<string[]>(() =>
     Array.from(visitorSync.remoteVisitors.keys())
   );
@@ -79,6 +80,7 @@ export function RemoteVisitors({ vehiclePosRef, showNameplates = true }: RemoteV
               initial={snapshot}
               shadowTex={shadowTex}
               vehiclePosRef={vehiclePosRef}
+              bikePosRef={bikePosRef}
               showNameplate={showNameplates}
             />
           </group>
@@ -222,12 +224,14 @@ function RemoteVisitorActor({
   initial,
   shadowTex,
   vehiclePosRef,
+  bikePosRef,
   showNameplate,
 }: {
   visitorId: string;
   initial: RemoteVisitorState;
   shadowTex: THREE.CanvasTexture;
   vehiclePosRef: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  bikePosRef?: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
   showNameplate: boolean;
 }) {
   const rootRef = useRef<THREE.Group>(null);
@@ -343,7 +347,8 @@ function RemoteVisitorActor({
     }
 
     if (inCar) {
-      const vp = vehiclePosRef.current;
+      const onBike = visitorSync.bikeState.driverId === visitorId || visitorSync.bikeState.passengerId === visitorId;
+      const vp = onBike && bikePosRef ? bikePosRef.current : vehiclePosRef.current;
       const seatOffsetX = remote.vehicleRole === 'driver' ? -0.42 : 0.42;
       const cosY = Math.cos(vp.yaw);
       const sinY = Math.sin(vp.yaw);

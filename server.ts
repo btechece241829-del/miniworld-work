@@ -84,6 +84,7 @@ interface ConnectedVisitor {
   animState: VisitorAnimState;
   waveNonce: number;
   vehicleRole: VehicleSeatRole;
+  vehicleKind: 'none' | 'car' | 'bike';
   seatedSeatId?: string | null;
   wheelRide?: { cabin: number; seat: WheelSeatIndex } | null;
   socialPrefs: SocialPreferences;
@@ -428,6 +429,20 @@ const vehicleState: SharedVehicleState = {
   passengerName: null,
 };
 
+// Independent two-seat superbike parked beside the car plaza.
+const bikeState: SharedVehicleState = {
+  x: 12.5,
+  z: 98.5,
+  yaw: 0,
+  speed: 0,
+  steer: 0,
+  headlightsOn: true,
+  driverId: null,
+  driverName: null,
+  passengerId: null,
+  passengerName: null,
+};
+
 function broadcastJson(payload: unknown, excludeId?: string) {
   const encoded = JSON.stringify(payload);
   for (const [id, sock] of socketsByVisitor.entries()) {
@@ -472,8 +487,32 @@ function releaseVehicleSeat(visitorId: string): boolean {
     changed = true;
   }
   const v = visitors.get(visitorId);
-  if (v && v.vehicleRole !== 'none') {
+  if (v && v.vehicleKind === 'car') {
     v.vehicleRole = 'none';
+    v.vehicleKind = 'none';
+    v.updatedAt = Date.now();
+  }
+  return changed;
+}
+
+function releaseBikeSeat(visitorId: string): boolean {
+  let changed = false;
+  if (bikeState.driverId === visitorId) {
+    bikeState.driverId = null;
+    bikeState.driverName = null;
+    bikeState.speed = 0;
+    bikeState.steer = 0;
+    changed = true;
+  }
+  if (bikeState.passengerId === visitorId) {
+    bikeState.passengerId = null;
+    bikeState.passengerName = null;
+    changed = true;
+  }
+  const v = visitors.get(visitorId);
+  if (v && v.vehicleKind === 'bike') {
+    v.vehicleRole = 'none';
+    v.vehicleKind = 'none';
     v.updatedAt = Date.now();
   }
   return changed;
@@ -490,6 +529,7 @@ function removeVisitor(visitorId: string) {
   const existed = visitors.delete(visitorId);
   socketsByVisitor.delete(visitorId);
   const vehChanged = releaseVehicleSeat(visitorId);
+  const bikeChanged = releaseBikeSeat(visitorId);
   if (existed) {
     broadcastJson({ type: 'visitor:left', id: visitorId });
   }
@@ -501,6 +541,9 @@ function removeVisitor(visitorId: string) {
   }
   if (vehChanged) {
     broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
+  }
+  if (bikeChanged) {
+    broadcastJson({ type: 'bike:state', vehicle: bikeState });
   }
   if (wheelChanged) {
     broadcastJson(wheelStatePayload());
@@ -1118,6 +1161,7 @@ async function startServer() {
           animState,
           waveNonce: 0,
           vehicleRole: 'none',
+          vehicleKind: 'none',
           socialPrefs,
           lucky:
             msg.lucky && typeof msg.lucky === 'object'
@@ -1133,6 +1177,7 @@ async function startServer() {
                   animState,
                   waveNonce: 0,
                   vehicleRole: 'none',
+                  vehicleKind: 'none',
                   socialPrefs,
                   updatedAt: now,
                 }, now)
@@ -1153,6 +1198,7 @@ async function startServer() {
             serverNow: now,
             visitors: Array.from(visitors.values()).filter((v) => v.id !== visitorId),
             vehicle: vehicleState,
+            bike: bikeState,
             socialSessions: Array.from(activeSocialSessions.values()),
             occupiedSeats: Array.from(occupiedSeats.entries()),
             dj: djState,
@@ -1179,6 +1225,8 @@ async function startServer() {
         self.updatedAt = now;
         if (vehicleState.driverId === visitorId) vehicleState.driverName = self.displayName;
         if (vehicleState.passengerId === visitorId) vehicleState.passengerName = self.displayName;
+        if (bikeState.driverId === visitorId) bikeState.driverName = self.displayName;
+        if (bikeState.passengerId === visitorId) bikeState.passengerName = self.displayName;
         broadcastJson({ type: 'visitor:joined', visitor: self }, visitorId);
         return;
       }
@@ -1510,6 +1558,10 @@ async function startServer() {
       }
 
       if (type === 'vehicle:enter') {
+        if (self.vehicleKind === 'bike') {
+          releaseBikeSeat(visitorId);
+          broadcastJson({ type: 'bike:state', vehicle: bikeState });
+        }
         const requested = msg.role === 'passenger' ? 'passenger' : 'driver';
         if (requested === 'driver') {
           if (!vehicleState.driverId || vehicleState.driverId === visitorId) {
@@ -1520,6 +1572,7 @@ async function startServer() {
             vehicleState.driverId = visitorId;
             vehicleState.driverName = self.displayName;
             self.vehicleRole = 'driver';
+            self.vehicleKind = 'car';
             self.animState = 'driving';
             ws.send(JSON.stringify({ type: 'vehicle:entered', role: 'driver', vehicle: vehicleState }));
             broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
@@ -1528,6 +1581,7 @@ async function startServer() {
             vehicleState.passengerId = visitorId;
             vehicleState.passengerName = self.displayName;
             self.vehicleRole = 'passenger';
+            self.vehicleKind = 'car';
             self.animState = 'passenger';
             ws.send(JSON.stringify({ type: 'vehicle:entered', role: 'passenger', vehicle: vehicleState }));
             broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
@@ -1543,6 +1597,7 @@ async function startServer() {
             vehicleState.passengerId = visitorId;
             vehicleState.passengerName = self.displayName;
             self.vehicleRole = 'passenger';
+            self.vehicleKind = 'car';
             self.animState = 'passenger';
             ws.send(JSON.stringify({ type: 'vehicle:entered', role: 'passenger', vehicle: vehicleState }));
             broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
@@ -1558,6 +1613,89 @@ async function startServer() {
           self.animState = 'idle';
           broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
         }
+        return;
+      }
+
+      if (type === 'bike:enter') {
+        if (self.vehicleKind === 'car') {
+          releaseVehicleSeat(visitorId);
+          broadcastJson({ type: 'vehicle:state', vehicle: vehicleState });
+        }
+        const requested = msg.role === 'passenger' ? 'passenger' : 'driver';
+        if (requested === 'driver') {
+          if (!bikeState.driverId || bikeState.driverId === visitorId) {
+            if (bikeState.passengerId === visitorId) {
+              bikeState.passengerId = null;
+              bikeState.passengerName = null;
+            }
+            bikeState.driverId = visitorId;
+            bikeState.driverName = self.displayName;
+            self.vehicleRole = 'driver';
+            self.vehicleKind = 'bike';
+            self.animState = 'driving';
+            ws.send(JSON.stringify({ type: 'bike:entered', role: 'driver', vehicle: bikeState }));
+            broadcastJson({ type: 'bike:state', vehicle: bikeState });
+          } else if (!bikeState.passengerId) {
+            bikeState.passengerId = visitorId;
+            bikeState.passengerName = self.displayName;
+            self.vehicleRole = 'passenger';
+            self.vehicleKind = 'bike';
+            self.animState = 'passenger';
+            ws.send(JSON.stringify({ type: 'bike:entered', role: 'passenger', vehicle: bikeState }));
+            broadcastJson({ type: 'bike:state', vehicle: bikeState });
+          } else {
+            ws.send(JSON.stringify({ type: 'bike:denied', reason: 'Superbike seats are currently occupied.' }));
+          }
+        } else if (!bikeState.passengerId || bikeState.passengerId === visitorId) {
+          if (bikeState.driverId === visitorId) {
+            bikeState.driverId = null;
+            bikeState.driverName = null;
+          }
+          bikeState.passengerId = visitorId;
+          bikeState.passengerName = self.displayName;
+          self.vehicleRole = 'passenger';
+          self.vehicleKind = 'bike';
+          self.animState = 'passenger';
+          ws.send(JSON.stringify({ type: 'bike:entered', role: 'passenger', vehicle: bikeState }));
+          broadcastJson({ type: 'bike:state', vehicle: bikeState });
+        } else {
+          ws.send(JSON.stringify({ type: 'bike:denied', reason: 'Passenger seat is currently occupied.' }));
+        }
+        return;
+      }
+
+      if (type === 'bike:exit') {
+        if (releaseBikeSeat(visitorId)) {
+          self.animState = 'idle';
+          broadcastJson({ type: 'bike:state', vehicle: bikeState });
+        }
+        return;
+      }
+
+      if (type === 'bike:sync') {
+        if (bikeState.driverId !== visitorId) return;
+        bikeState.x = clampNum(msg.x, -120, 120, bikeState.x);
+        bikeState.z = clampNum(msg.z, -80, 140, bikeState.z);
+        bikeState.yaw = clampNum(msg.yaw, -Math.PI * 8, Math.PI * 8, bikeState.yaw);
+        bikeState.speed = clampNum(msg.speed, -10, 24, 0);
+        bikeState.steer = clampNum(msg.steer, -0.7, 0.7, 0);
+        bikeState.headlightsOn = Boolean(msg.headlightsOn);
+        broadcastJson({ type: 'bike:state', vehicle: bikeState }, visitorId);
+        return;
+      }
+
+      if (type === 'bike:reset') {
+        if (bikeState.driverId && bikeState.driverId !== visitorId) return;
+        bikeState.x = 12.5;
+        bikeState.z = 98.5;
+        bikeState.yaw = 0;
+        bikeState.speed = 0;
+        bikeState.steer = 0;
+        bikeState.driverId = null;
+        bikeState.driverName = null;
+        bikeState.passengerId = null;
+        bikeState.passengerName = null;
+        broadcastJson({ type: 'bike:state', vehicle: bikeState });
         return;
       }
 

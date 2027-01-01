@@ -132,6 +132,9 @@ export interface SharedVehicleState {
   passengerName: string | null;
 }
 
+/** The two independently synchronized campus vehicles. */
+export type SharedVehicleKind = 'car' | 'bike';
+
 export const SKIN_TONES: SkinToneOption[] = [
   { id: 'porcelain', label: 'Porcelain', skin: '#E9CBB8', ear: '#DFBEA9', nose: '#DDAFA0', lip: '#B57B72' },
   { id: 'fair_warm', label: 'Fair Warm', skin: '#DFB99B', ear: '#D4AC8E', nose: '#D2A586', lip: '#AE7266' },

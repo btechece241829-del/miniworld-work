@@ -82,6 +82,7 @@ import { MuseumArchitecture } from './MuseumArchitecture';
 import { CampusEnvironment } from './CampusEnvironment';
 import { DayNightSystem, type DayNightMode } from './DayNightSystem';
 import { CampusVehicle } from './CampusVehicle';
+import { CampusMotorbike } from './CampusMotorbike';
 import { MuseumNPCs } from './MuseumNPCs';
 import { ArtworkExhibits } from './ArtworkExhibits';
 import {
@@ -790,7 +791,9 @@ export function MuseumScene({
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [isDriving, setIsDriving] = useState(false);
   const [vehicleRole, setVehicleRole] = useState<VehicleSeatRole>('none');
+  const [activeVehicleKind, setActiveVehicleKind] = useState<'none' | 'car' | 'bike'>('none');
   const [sharedVehicle, setSharedVehicle] = useState<SharedVehicleState>(() => ({ ...visitorSync.vehicleState }));
+  const [sharedBike, setSharedBike] = useState<SharedVehicleState>(() => ({ ...visitorSync.bikeState }));
   const [onlineCount, setOnlineCount] = useState(1);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'reconnecting'>('connecting');
   const [wheelAvailability, setWheelAvailability] = useState(() => ({ ...visitorSync.wheelAvailability }));
@@ -1027,6 +1030,7 @@ export function MuseumScene({
     z: VEHICLE_SPAWN_POS[2],
     yaw: VEHICLE_SPAWN_YAW,
   });
+  const bikePosRef = useRef({ x: 12.5, z: 98.5, yaw: 0 });
   const vehicleSpeedRef = useRef(0);
   const vehicleDriftRef = useRef(0);
   const playerPosRef = useRef({
@@ -1118,7 +1122,9 @@ export function MuseumScene({
         setActiveSocial(null);
         setIsDriving(false);
         setVehicleRole('none');
+        setActiveVehicleKind('none');
         setSharedVehicle({ ...visitorSync.vehicleState });
+        setSharedBike({ ...visitorSync.bikeState });
         setNearbyVisitor(null);
         wheelBoardPendingRef.current = false;
         setWheelRide(null);
@@ -1127,6 +1133,7 @@ export function MuseumScene({
       } else if (ev.type === 'vehicle:entered') {
         setSharedVehicle({ ...ev.vehicle });
         setVehicleRole(ev.role);
+        setActiveVehicleKind('car');
         setIsDriving(true);
         setNearbyCampus(null);
         setNearbyVisitor(null);
@@ -1134,6 +1141,22 @@ export function MuseumScene({
       } else if (ev.type === 'vehicle:denied') {
         setIsDriving(false);
         setVehicleRole('none');
+        setActiveVehicleKind('none');
+        showToast(ev.reason);
+      } else if (ev.type === 'bike:state') {
+        setSharedBike({ ...ev.vehicle });
+      } else if (ev.type === 'bike:entered') {
+        setSharedBike({ ...ev.vehicle });
+        setVehicleRole(ev.role);
+        setActiveVehicleKind('bike');
+        setIsDriving(true);
+        setNearbyCampus(null);
+        setNearbyVisitor(null);
+        visitorSync.cancelActiveSocial();
+      } else if (ev.type === 'bike:denied') {
+        setIsDriving(false);
+        setVehicleRole('none');
+        setActiveVehicleKind('none');
         showToast(ev.reason);
       } else if (ev.type === 'wheel:entered') {
         wheelBoardPendingRef.current = false;
@@ -1610,10 +1633,21 @@ export function MuseumScene({
         handleOpenScanner();
         return;
       }
+      if (kind === 'bike' || kind === 'bike_passenger') {
+        const desiredRole: 'driver' | 'passenger' = kind === 'bike_passenger' ? 'passenger' : 'driver';
+        spatialAudio.playCarDoor();
+        setVehicleRole(desiredRole);
+        setActiveVehicleKind('bike');
+        setIsDriving(true);
+        setNearbyCampus(null);
+        visitorSync.requestBikeEnter(desiredRole);
+        return;
+      }
       if (kind === 'vehicle' || kind === 'vehicle_passenger') {
         const desiredRole: 'driver' | 'passenger' = kind === 'vehicle_passenger' ? 'passenger' : 'driver';
         spatialAudio.playCarDoor();
         setVehicleRole(desiredRole);
+        setActiveVehicleKind('car');
         setIsDriving(true);
         setNearbyCampus(null);
         visitorSync.requestVehicleEnter(desiredRole);
@@ -1626,13 +1660,15 @@ export function MuseumScene({
     spatialAudio.playCarDoor();
     setIsDriving(false);
     setVehicleRole('none');
-    visitorSync.sendVehicleExit();
+    if (activeVehicleKind === 'bike') visitorSync.sendBikeExit();
+    else visitorSync.sendVehicleExit();
+    setActiveVehicleKind('none');
     setExitVehicleEvent({
       pos: [exitPos.x, 0, exitPos.z],
       yaw: exitYaw,
       nonce: Date.now(),
     });
-  }, []);
+  }, [activeVehicleKind]);
 
   const handlePlayerPosUpdate = useCallback(
     (x: number, z: number, yaw: number) => {
@@ -1656,11 +1692,24 @@ export function MuseumScene({
   );
 
   const handleVehiclePosUpdate = useCallback((x: number, z: number, yaw: number) => {
+    if (activeVehicleKind === 'bike') return;
     vehiclePosRef.current.x = x;
     vehiclePosRef.current.z = z;
     vehiclePosRef.current.yaw = yaw;
     if (isDriving || vehicleRole === 'passenger') djAudio.updatePosition(x, z);
-  }, [isDriving, vehicleRole]);
+  }, [isDriving, vehicleRole, activeVehicleKind]);
+
+  const handleBikePosUpdate = useCallback((x: number, z: number, yaw: number) => {
+    bikePosRef.current.x = x;
+    bikePosRef.current.z = z;
+    bikePosRef.current.yaw = yaw;
+    if (activeVehicleKind === 'bike') {
+      vehiclePosRef.current.x = x;
+      vehiclePosRef.current.z = z;
+      vehiclePosRef.current.yaw = yaw;
+    }
+    if (isDriving && activeVehicleKind === 'bike') djAudio.updatePosition(x, z);
+  }, [isDriving, activeVehicleKind]);
 
   const handleArrivedDropOff = useCallback(() => {
     setArrivedAtDropoff(true);
@@ -1726,7 +1775,7 @@ export function MuseumScene({
   // Subtle non-compulsory contextual cue matching current activity
   const objectiveCue = isDriving
     ? vehicleRole === 'passenger'
-      ? `Riding with ${sharedVehicle.driverName ?? 'visitor'} · E to exit`
+      ? `Riding with ${(activeVehicleKind === 'bike' ? sharedBike.driverName : sharedVehicle.driverName) ?? 'visitor'} · E to exit`
       : arrivedAtDropoff
         ? 'Arrived at entrance · E to exit'
         : 'Press E anytime to exit'
@@ -1914,7 +1963,7 @@ export function MuseumScene({
 
             {/* Drivable 3D Luxury Grand Tourer Coupe (Optional Shared Driver + Passenger) */}
             <CampusVehicle
-              isDriving={isDriving}
+              isDriving={isDriving && activeVehicleKind === 'car'}
               vehicleRole={vehicleRole}
               remoteDriverPresent={remoteDriverPresent}
               inputActive={controlsActive}
@@ -1928,8 +1977,18 @@ export function MuseumScene({
               onTelemetryChange={setVehicleTelemetry}
             />
 
+            <CampusMotorbike
+              isDriving={isDriving && activeVehicleKind === 'bike'}
+              vehicleRole={vehicleRole}
+              inputActive={controlsActive}
+              resetNonce={vehicleResetNonce}
+              onExitVehicle={handleExitVehicle}
+              onVehiclePosUpdate={handleBikePosUpdate}
+              onTelemetryChange={setVehicleTelemetry}
+            />
+
             {/* Real Connected Visitors in Shared Virtual Museum */}
-            <RemoteVisitors vehiclePosRef={vehiclePosRef} showNameplates={showNameplates} />
+            <RemoteVisitors vehiclePosRef={vehiclePosRef} bikePosRef={bikePosRef} showNameplates={showNameplates} />
 
             {/* Local Visitor's Loyal Puppy Companion — Lucky */}
             {luckyControllerId && luckyControllerId === visitorProfile?.id ? <LuckyCompanion
@@ -2007,6 +2066,9 @@ export function MuseumScene({
               gateOpen={gateOpen}
               ticketOwned={Boolean(ticket)}
               vehiclePosRef={vehiclePosRef}
+              bikePosRef={bikePosRef}
+              remoteBikeDriverPresent={Boolean(sharedBike.driverId && sharedBike.driverId !== selfId)}
+              remoteBikePassengerPresent={Boolean(sharedBike.passengerId && sharedBike.passengerId !== selfId)}
               exitVehicleEvent={exitVehicleEvent}
               teleportTarget={teleportTarget}
               requestedSeat={requestedSeat}

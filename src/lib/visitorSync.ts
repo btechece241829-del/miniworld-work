@@ -2,6 +2,7 @@ import type {
   LuckyState,
   RemoteVisitorState,
   SharedVehicleState,
+  SharedVehicleKind,
   VehicleSeatRole,
   VisitorAnimState,
   VisitorAppearance,
@@ -43,6 +44,9 @@ export type VisitorSyncEvent =
   | { type: 'vehicle:state'; vehicle: SharedVehicleState }
   | { type: 'vehicle:entered'; role: 'driver' | 'passenger'; vehicle: SharedVehicleState }
   | { type: 'vehicle:denied'; reason: string }
+  | { type: 'bike:state'; vehicle: SharedVehicleState }
+  | { type: 'bike:entered'; role: 'driver' | 'passenger'; vehicle: SharedVehicleState }
+  | { type: 'bike:denied'; reason: string }
   | { type: 'wheel:entered'; ride: WheelRideSeat }
   | { type: 'wheel:denied'; reason: string }
   | { type: 'wheel:exited' }
@@ -67,6 +71,19 @@ type Listener = (ev: VisitorSyncEvent) => void;
 const DEFAULT_VEHICLE_STATE: SharedVehicleState = {
   x: 9.2,
   z: 86.2,
+  yaw: 0,
+  speed: 0,
+  steer: 0,
+  headlightsOn: true,
+  driverId: null,
+  driverName: null,
+  passengerId: null,
+  passengerName: null,
+};
+
+const DEFAULT_BIKE_STATE: SharedVehicleState = {
+  x: 12.5,
+  z: 98.5,
   yaw: 0,
   speed: 0,
   steer: 0,
@@ -105,6 +122,7 @@ class VisitorSyncClient {
   public outgoingRequest: SocialOutgoingRequest | null = null;
   public serverClockOffsetMs = 0;
   public vehicleState: SharedVehicleState = { ...DEFAULT_VEHICLE_STATE };
+  public bikeState: SharedVehicleState = { ...DEFAULT_BIKE_STATE };
   public djState: {
     playbackStartedAt?: number | null;
     playbackOffset?: number;
@@ -177,6 +195,7 @@ class VisitorSyncClient {
     this.luckyControllerId = null;
     this.sharedLucky = null;
     this.vehicleState = { ...DEFAULT_VEHICLE_STATE };
+    this.bikeState = { ...DEFAULT_BIKE_STATE };
   }
 
   private updateClockOffset(serverNow: unknown) {
@@ -354,6 +373,10 @@ class VisitorSyncClient {
         if (msg.vehicle && typeof msg.vehicle === 'object') {
           this.vehicleState = { ...(msg.vehicle as SharedVehicleState) };
           this.emit({ type: 'vehicle:state', vehicle: this.vehicleState });
+        }
+        if (msg.bike && typeof msg.bike === 'object') {
+          this.bikeState = { ...(msg.bike as SharedVehicleState) };
+          this.emit({ type: 'bike:state', vehicle: this.bikeState });
         }
         this.emit({ type: 'count', count: this.getOnlineCount() });
         return;
@@ -595,6 +618,26 @@ class VisitorSyncClient {
         return;
       }
 
+      if (type === 'bike:state') {
+        if (msg.vehicle && typeof msg.vehicle === 'object') {
+          this.bikeState = { ...(msg.vehicle as SharedVehicleState) };
+          this.emit({ type: 'bike:state', vehicle: this.bikeState });
+        }
+        return;
+      }
+
+      if (type === 'bike:entered') {
+        const role = msg.role === 'passenger' ? 'passenger' : 'driver';
+        if (msg.vehicle && typeof msg.vehicle === 'object') this.bikeState = { ...(msg.vehicle as SharedVehicleState) };
+        this.emit({ type: 'bike:entered', role, vehicle: this.bikeState });
+        return;
+      }
+
+      if (type === 'bike:denied') {
+        this.emit({ type: 'bike:denied', reason: typeof msg.reason === 'string' ? msg.reason : 'Superbike seats are occupied.' });
+        return;
+      }
+
       if (type === 'gallery:sync' && msg.gallery && typeof msg.gallery === 'object') {
         this.emit({
           type: 'gallery:sync',
@@ -725,8 +768,16 @@ class VisitorSyncClient {
     this.sendJson({ type: 'vehicle:enter', role });
   }
 
+  public requestBikeEnter(role: 'driver' | 'passenger') {
+    this.sendJson({ type: 'bike:enter', role });
+  }
+
   public sendVehicleExit() {
     this.sendJson({ type: 'vehicle:exit' });
+  }
+
+  public sendBikeExit() {
+    this.sendJson({ type: 'bike:exit' });
   }
 
   public sendVehicleSync(params: {
@@ -741,6 +792,20 @@ class VisitorSyncClient {
     if (now - this.lastVehicleSent < 65) return; // ~15Hz smooth drive sync
     this.lastVehicleSent = now;
     this.sendJson({ type: 'vehicle:sync', ...params });
+  }
+
+  public sendBikeSync(params: {
+    x: number;
+    z: number;
+    yaw: number;
+    speed: number;
+    steer: number;
+    headlightsOn: boolean;
+  }) {
+    const now = performance.now();
+    if (now - this.lastVehicleSent < 65) return;
+    this.lastVehicleSent = now;
+    this.sendJson({ type: 'bike:sync', ...params });
   }
 
   public sendVehicleReset() {

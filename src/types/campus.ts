@@ -94,6 +94,8 @@ export type NearbyCampusTarget =
   | { kind: 'ticket_counter'; label: string }
   | { kind: 'vehicle'; label: string }
   | { kind: 'vehicle_passenger'; label: string }
+  | { kind: 'bike'; label: string }
+  | { kind: 'bike_passenger'; label: string }
   | { kind: 'scanner'; label: string }
   | { kind: 'dj_booth'; label: string }
   | { kind: 'ferris_wheel'; label: string }

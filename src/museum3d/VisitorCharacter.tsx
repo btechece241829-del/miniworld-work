@@ -85,6 +85,9 @@ interface VisitorCharacterProps {
   gateOpen?: boolean;
   ticketOwned?: boolean;
   vehiclePosRef?: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  bikePosRef?: React.MutableRefObject<{ x: number; z: number; yaw: number }>;
+  remoteBikeDriverPresent?: boolean;
+  remoteBikePassengerPresent?: boolean;
   exitVehicleEvent?: { pos: [number, number, number]; yaw: number; nonce: number } | null;
   teleportTarget: { pos: [number, number, number]; yaw: number; nonce: number } | null;
   requestedSeat?: { seat: SeatSpot; nonce: number } | null;
@@ -280,6 +283,9 @@ export function VisitorCharacter({
   gateOpen = false,
   ticketOwned = false,
   vehiclePosRef,
+  bikePosRef,
+  remoteBikeDriverPresent = false,
+  remoteBikePassengerPresent = false,
   exitVehicleEvent = null,
   teleportTarget,
   requestedSeat = null,
@@ -402,6 +408,10 @@ export function VisitorCharacter({
   vehicleRoleRef.current = vehicleRole;
   const remoteDriverPresentRef = useRef(remoteDriverPresent);
   remoteDriverPresentRef.current = remoteDriverPresent;
+  const remoteBikeDriverPresentRef = useRef(remoteBikeDriverPresent);
+  remoteBikeDriverPresentRef.current = remoteBikeDriverPresent;
+  const remoteBikePassengerPresentRef = useRef(remoteBikePassengerPresent);
+  remoteBikePassengerPresentRef.current = remoteBikePassengerPresent;
   const remotePassengerPresentRef = useRef(remotePassengerPresent);
   remotePassengerPresentRef.current = remotePassengerPresent;
   const waveTimerRef = useRef(0);
@@ -1781,6 +1791,12 @@ export function VisitorCharacter({
           kind: 'scanner',
           label: gateOpenRef.current ? 'Security Gate Open' : 'Digital Ticket Scanner',
         };
+      } else if (bikePosRef?.current && Math.hypot(pos.x - bikePosRef.current.x, pos.z - bikePosRef.current.z) < VEHICLE_INTERACT_RADIUS) {
+        if (remoteBikeDriverPresentRef.current) {
+          if (!remoteBikePassengerPresentRef.current) nextCampus = { kind: 'bike_passenger', label: 'Superbike · Ride Passenger' };
+        } else {
+          nextCampus = { kind: 'bike', label: 'Superbike · Ride' };
+        }
       } else if (vehiclePosRef?.current) {
         const vd = Math.hypot(pos.x - vehiclePosRef.current.x, pos.z - vehiclePosRef.current.z);
         if (vd < VEHICLE_INTERACT_RADIUS) {
